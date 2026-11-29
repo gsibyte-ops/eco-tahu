@@ -19,7 +19,7 @@ class LimbahController extends Controller
             ->orderByDesc('id')
             ->paginate(10);
 
-        $kategori = Kategori::where('tipe', 'limbah')->get();
+        $kategori = Kategori::where('tipe', 'limbah')->orderBy('nama_kategori')->get();
 
         $limbahJson = Limbah::orderByDesc('id')->get()->map(function ($l) {
             return [
@@ -41,7 +41,7 @@ class LimbahController extends Controller
 
     public function create()
     {
-        $kategori = Kategori::where('tipe', 'limbah')->get();
+        $kategori = Kategori::where('tipe', 'limbah')->orderBy('nama_kategori')->get();
         return view('admin.limbah.create', compact('kategori'));
     }
 
@@ -53,7 +53,7 @@ class LimbahController extends Controller
                 'regex:/^[a-zA-Z\s]+$/',
                 Rule::unique('limbah', 'nama_limbah'),
             ],
-            'kategori_id' => 'required|exists:kategori,id',
+            'kategori_id' => ['required', Rule::exists('kategori', 'id')->where('tipe', 'limbah')],
             'harga' => 'required|numeric|min:100|max:99999999',
             'stok' => 'required|integer|min:1|max:999999',
             'satuan' => 'required|string|max:20',
@@ -106,7 +106,7 @@ class LimbahController extends Controller
 
     public function edit(Limbah $limbah)
     {
-        $kategori = Kategori::where('tipe', 'limbah')->get();
+        $kategori = Kategori::where('tipe', 'limbah')->orderBy('nama_kategori')->get();
         return view('admin.limbah.edit', compact('limbah', 'kategori'));
     }
 
@@ -118,7 +118,7 @@ class LimbahController extends Controller
                 'regex:/^[a-zA-Z\s]+$/',
                 Rule::unique('limbah', 'nama_limbah')->ignore($limbah->id),
             ],
-            'kategori_id' => 'required|exists:kategori,id',
+            'kategori_id' => ['required', Rule::exists('kategori', 'id')->where('tipe', 'limbah')],
             'harga' => 'required|numeric|min:100|max:99999999',
             'stok' => 'required|integer|min:0|max:999999',
             'satuan' => 'required|string|max:20',

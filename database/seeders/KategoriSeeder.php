@@ -9,14 +9,20 @@ class KategoriSeeder extends Seeder
 {
     public function run(): void
     {
-        Kategori::create([
-            'nama_kategori' => 'Tahu',
-            'slug' => 'tahu',
-        ]);
+        Kategori::firstOrCreate(
+            ['slug' => 'tahu'],
+            [
+                'nama_kategori' => 'Tahu',
+                'tipe' => 'produk_tahu',
+            ]
+        );
 
-        Kategori::create([
-            'nama_kategori' => 'Limbah',
-            'slug' => 'limbah',
-        ]);
+        Kategori::firstOrCreate(
+            ['slug' => 'limbah'],
+            [
+                'nama_kategori' => 'Limbah',
+                'tipe' => 'limbah',
+            ]
+        );
     }
 }

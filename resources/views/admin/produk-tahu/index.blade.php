@@ -155,7 +155,7 @@
                         <p class="text-xs txt-secondary mt-1">Hanya huruf & spasi. Minimal 3 karakter.</p>
                     </div>
 
-                    <div class="relative" @click.away="kategoriOpen = false">
+                    <div class="relative" :class="kategoriOpen ? 'z-40' : 'z-10'" @click.away="kategoriOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Kategori <span style="color: rgb(var(--danger));">*</span></label>
                         <button type="button" @click="kategoriOpen = !kategoriOpen"
                                 class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card hover:bd-strong focus:outline-none focus:ring-2 focus:ring-emerald-500 transition text-left">
@@ -164,14 +164,16 @@
                         </button>
                         <div x-show="kategoriOpen" x-cloak
                              class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
-                            @foreach ($kategori as $k)
+                            @forelse ($kategori as $k)
                                 <button type="button"
                                         data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
                                         @click="selectKategori($event.currentTarget)"
                                         class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">
                                     {{ $k->nama_kategori }}
                                 </button>
-                            @endforeach
+                            @empty
+                                <div class="px-4 py-2.5 text-xs txt-muted">Belum ada kategori. Tambahkan dulu di menu Kategori.</div>
+                            @endforelse
                         </div>
                         <input type="hidden" name="kategori_id" :value="kategoriId">
                     </div>
@@ -195,7 +197,7 @@
                         <p class="text-xs txt-secondary mt-1">Minimal 1.</p>
                     </div>
 
-                    <div class="relative" @click.away="statusOpen = false">
+                    <div class="relative" :class="statusOpen ? 'z-40' : 'z-10'" @click.away="statusOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Status <span style="color: rgb(var(--danger));">*</span></label>
                         <button type="button" @click="statusOpen = !statusOpen"
                                 class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card hover:bd-strong focus:outline-none focus:ring-2 focus:ring-emerald-500 transition text-left">
@@ -350,7 +352,7 @@
                                style="color: rgb(var(--text-primary));">
                     </div>
 
-                    <div class="relative" @click.away="kategoriOpen = false">
+                    <div class="relative" :class="kategoriOpen ? 'z-40' : 'z-10'" @click.away="kategoriOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Kategori <span style="color: rgb(var(--danger));">*</span></label>
                         <button type="button" @click="kategoriOpen = !kategoriOpen"
                                 class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card hover:bd-strong focus:outline-none focus:ring-2 focus:ring-emerald-500 transition text-left">
@@ -359,14 +361,16 @@
                         </button>
                         <div x-show="kategoriOpen" x-cloak
                              class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
-                            @foreach ($kategori as $k)
+                            @forelse ($kategori as $k)
                                 <button type="button"
                                         data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
                                         @click="selectKategori($event.currentTarget)"
                                         class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">
                                     {{ $k->nama_kategori }}
                                 </button>
-                            @endforeach
+                            @empty
+                                <div class="px-4 py-2.5 text-xs txt-muted">Belum ada kategori. Tambahkan dulu di menu Kategori.</div>
+                            @endforelse
                         </div>
                         <input type="hidden" name="kategori_id" id="editKategoriHidden" :value="kategoriId">
                     </div>
@@ -390,7 +394,7 @@
                         <p class="text-xs txt-secondary mt-1">Boleh 0 kalau stok habis.</p>
                     </div>
 
-                    <div class="relative" @click.away="statusOpen = false">
+                    <div class="relative" :class="statusOpen ? 'z-40' : 'z-10'" @click.away="statusOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Status <span style="color: rgb(var(--danger));">*</span></label>
                         <button type="button" @click="statusOpen = !statusOpen"
                                 class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card hover:bd-strong focus:outline-none focus:ring-2 focus:ring-emerald-500 transition text-left">

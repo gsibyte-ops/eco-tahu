@@ -138,7 +138,7 @@
             </div>
 
             {{-- KATEGORI --}}
-            <div class="relative" @click.away="kategoriOpen = false">
+            <div class="relative" :class="kategoriOpen ? 'z-40' : 'z-10'" @click.away="kategoriOpen = false">
                 <label class="block text-sm font-medium txt-primary mb-1">
                     Kategori <span style="color: rgb(var(--danger));">*</span>
                 </label>
@@ -156,7 +156,7 @@
 
                 <div x-show="kategoriOpen" x-cloak
                      class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-64 overflow-y-auto">
-                    @foreach ($kategori as $k)
+                    @forelse ($kategori as $k)
                         <button type="button" data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
                                 onclick="selectKategori(this)"
                                 class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition
@@ -166,7 +166,9 @@
                                 <svg class="w-4 h-4 txt-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             @endif
                         </button>
-                    @endforeach
+                    @empty
+                        <div class="px-4 py-2.5 text-xs txt-muted">Belum ada kategori. Tambahkan dulu di menu Kategori.</div>
+                    @endforelse
                 </div>
 
                 <input type="hidden" name="kategori_id" id="inputKategori" value="{{ $selectedKategori }}">

@@ -19,7 +19,7 @@ class ProdukTahuController extends Controller
             ->orderByDesc('id')
             ->paginate(10);
 
-        $kategori = Kategori::where('tipe', 'produk_tahu')->get();
+        $kategori = Kategori::where('tipe', 'produk_tahu')->orderBy('nama_kategori')->get();
 
         // Data produk untuk edit modal
         $produkJson = ProdukTahu::orderByDesc('id')->get()->map(function ($p) {
@@ -41,7 +41,7 @@ class ProdukTahuController extends Controller
 
     public function create()
     {
-        $kategori = Kategori::where('tipe', 'produk_tahu')->get();
+        $kategori = Kategori::where('tipe', 'produk_tahu')->orderBy('nama_kategori')->get();
         return view('admin.produk-tahu.create', compact('kategori'));
     }
 
@@ -53,7 +53,7 @@ class ProdukTahuController extends Controller
                 'regex:/^[a-zA-Z\s]+$/',
                 Rule::unique('produk_tahu', 'nama_produk'),
             ],
-            'kategori_id' => 'required|exists:kategori,id',
+            'kategori_id' => ['required', Rule::exists('kategori', 'id')->where('tipe', 'produk_tahu')],
             'harga' => 'required|numeric|min:100|max:100000',
             'stok' => 'required|integer|min:1|max:1000',
             'deskripsi' => 'nullable|string|max:1000',
@@ -103,7 +103,7 @@ class ProdukTahuController extends Controller
 
     public function edit(ProdukTahu $produkTahu)
     {
-        $kategori = Kategori::where('tipe', 'produk_tahu')->get();
+        $kategori = Kategori::where('tipe', 'produk_tahu')->orderBy('nama_kategori')->get();
         return view('admin.produk-tahu.edit', compact('produkTahu', 'kategori'));
     }
 
@@ -115,7 +115,7 @@ class ProdukTahuController extends Controller
                 'regex:/^[a-zA-Z\s]+$/',
                 Rule::unique('produk_tahu', 'nama_produk')->ignore($produkTahu->id),
             ],
-            'kategori_id' => 'required|exists:kategori,id',
+            'kategori_id' => ['required', Rule::exists('kategori', 'id')->where('tipe', 'produk_tahu')],
             'harga' => 'required|numeric|min:100|max:100000',
             'stok' => 'required|integer|min:0|max:1000',
             'deskripsi' => 'nullable|string|max:1000',

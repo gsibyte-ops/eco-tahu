@@ -259,9 +259,16 @@
         <div class="space-y-3">
             @foreach ($pesanan->detail as $d)
                 <div class="flex items-center gap-3 py-2 last:border-0" style="border-bottom: 1px solid rgb(var(--border-soft));">
-                    <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background: rgb(var(--bg-secondary)); color: rgb(var(--{{ $d->item_type === 'App\\Models\\ProdukTahu' ? 'brand' : 'accent' }}));">
-                        <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-5 h-5" />
-                    </div>
+                    @if ($d->item && $d->item->gambar)
+                        <img src="{{ asset('storage/' . $d->item->gambar) }}"
+                             alt="{{ $d->nama_item }}"
+                             class="w-11 h-11 rounded-lg object-cover flex-shrink-0 border"
+                             style="border-color: rgb(var(--border-soft));">
+                    @else
+                        <div class="w-11 h-11 rounded-lg flex items-center justify-center flex-shrink-0" style="background: rgb(var(--bg-secondary)); color: rgb(var(--{{ $d->item_type === 'App\\Models\\ProdukTahu' ? 'brand' : 'accent' }}));">
+                            <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-5 h-5" />
+                        </div>
+                    @endif
                     <div class="flex-1 min-w-0">
                         <p class="text-sm font-medium truncate" style="color: rgb(var(--text-primary));">{{ $d->nama_item }}</p>
                         <p class="text-xs tabular-nums" style="color: rgb(var(--text-secondary));">{{ $d->jumlah }} × Rp {{ number_format($d->harga_satuan, 0, ',', '.') }}</p>

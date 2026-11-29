@@ -28,7 +28,7 @@ class PesananController extends Controller
      */
     public function index(Request $request)
     {
-        $orders = Pesanan::with(['detail', 'pembayaran', 'refund', 'reviews'])
+        $orders = Pesanan::with(['detail.item', 'pembayaran', 'refund', 'reviews'])
             ->where('user_id', $request->user()->id)
             ->orderByDesc('tanggal_order')
             ->get();
@@ -44,7 +44,7 @@ class PesananController extends Controller
      */
     public function show(Request $request, $id)
     {
-        $order = Pesanan::with(['detail', 'pembayaran', 'refund', 'reviews'])
+        $order = Pesanan::with(['detail.item', 'pembayaran', 'refund', 'reviews'])
             ->where('user_id', $request->user()->id)
             ->where(function ($q) use ($id) {
                 $q->where('id', $id)->orWhere('kode_pesanan', $id);
@@ -306,7 +306,7 @@ class PesananController extends Controller
             DB::commit();
             \App\Support\CartStore::clearUser($request->user());
 
-            $pesanan->load(['detail', 'pembayaran']);
+            $pesanan->load(['detail.item', 'pembayaran']);
 
             return response()->json([
                 'status' => 'success',

@@ -61,18 +61,60 @@
 
             {{-- FIX: Cek Login untuk Tombol Keranjang --}}
             @auth
-                <div class="flex flex-wrap gap-3 mb-6" x-data="{ qty: 1 }">
-                    <div class="glass-input flex items-center">
-                        <button @click="if(qty > 1) qty--" class="w-10 h-10 flex items-center justify-center text-lg font-bold" style="color: rgb(var(--text-secondary));">−</button>
-                        <span class="w-12 text-center font-semibold tabular-nums" style="color: rgb(var(--text-primary));" x-text="qty"></span>
-                        <button @click="if(qty < {{ $limbah->stok }}) qty++" class="w-10 h-10 flex items-center justify-center text-lg font-bold" style="color: rgb(var(--text-secondary));">+</button>
+                <div class="flex flex-wrap gap-3 mb-6"
+                     x-data="{
+                        maxStok: {{ (int) $limbah->stok }},
+                        qty: {{ $limbah->stok > 0 ? 1 : 0 }},
+                        rawQty: '{{ $limbah->stok > 0 ? 1 : 0 }}',
+                        syncQty() {
+                            if (this.maxStok <= 0) {
+                                this.qty = 0;
+                                this.rawQty = '0';
+                                return 0;
+                            }
+                            const parsed = parseInt(this.rawQty, 10);
+                            const clamped = isNaN(parsed) || parsed < 1 ? 1 : Math.min(parsed, this.maxStok);
+                            this.qty = clamped;
+                            this.rawQty = String(clamped);
+                            return clamped;
+                        },
+                        stepQty(delta) {
+                            const base = this.syncQty();
+                            if (this.maxStok <= 0) return;
+                            const next = Math.max(1, Math.min(base + delta, this.maxStok));
+                            this.qty = next;
+                            this.rawQty = String(next);
+                        }
+                     }">
+                    <div class="glass-input flex items-center px-1">
+                        <button type="button"
+                                @click="stepQty(-1)"
+                                :disabled="maxStok <= 0"
+                                class="w-10 h-10 flex items-center justify-center text-lg font-bold disabled:opacity-40"
+                                style="color: rgb(var(--text-secondary));">−</button>
+                        <input type="text"
+                               inputmode="numeric"
+                               x-model="rawQty"
+                               :disabled="maxStok <= 0"
+                               @input="const d = $event.target.value.replace(/[^0-9]/g, ''); if (d === '') { rawQty = ''; } else { const n = Math.min(parseInt(d, 10), Math.max(1, maxStok)); rawQty = String(n); qty = Math.max(1, n); }"
+                               @blur="syncQty()"
+                               @keydown.enter.prevent="if (maxStok > 0) addToCartQty('limbah', {{ $limbah->id }}, syncQty())"
+                               aria-label="Jumlah beli"
+                               class="w-14 h-10 text-center font-semibold tabular-nums bg-transparent border-0 focus:outline-none focus:ring-0"
+                               style="color: rgb(var(--text-primary));" />
+                        <button type="button"
+                                @click="stepQty(1)"
+                                :disabled="maxStok <= 0"
+                                class="w-10 h-10 flex items-center justify-center text-lg font-bold disabled:opacity-40"
+                                style="color: rgb(var(--text-secondary));">+</button>
                     </div>
 
                     <button type="button"
-                            @click="addToCartQty('limbah', {{ $limbah->id }}, qty)"
-                            class="glass-btn-amber flex-1 min-w-[200px] py-3">
+                            @click="if (maxStok > 0) addToCartQty('limbah', {{ $limbah->id }}, syncQty())"
+                            :disabled="maxStok <= 0"
+                            class="glass-btn-amber flex-1 min-w-[200px] py-3 disabled:opacity-50 disabled:cursor-not-allowed">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                        Tambah ke Keranjang
+                        <span>{{ $limbah->stok > 0 ? 'Tambah ke Keranjang' : 'Stok Habis' }}</span>
                     </button>
                 </div>
             @else
@@ -159,11 +201,10 @@
         .then(r => r.json())
         .then(d => {
             if (d.success) {
-                showToast(d.message || 'Ditambahkan!');
+                showToast(d.message || 'Ditambahkan ke keranjang!');
                 if (d.cart_count !== undefined && typeof window.setCartBadge === 'function') {
                     window.setCartBadge(d.cart_count);
                 }
-                setTimeout(() => location.href = '{{ route('user.cart.index') }}', 700);
             } else showToast(d.message || 'Gagal', 'error');
         })
         .catch(() => showToast('Error', 'error'));

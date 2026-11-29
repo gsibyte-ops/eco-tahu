@@ -14,7 +14,7 @@ class PesananController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Pesanan::with(['detail', 'refund'])
+        $query = Pesanan::with(['detail.item', 'refund'])
             ->where('user_id', Auth::id())
             ->orderByDesc('tanggal_order');
 
@@ -38,7 +38,7 @@ class PesananController extends Controller
 
     public function show(string $kode)
     {
-        $pesanan = Pesanan::with(['detail', 'pembayaran', 'refund'])
+        $pesanan = Pesanan::with(['detail.item', 'pembayaran', 'refund'])
             ->where('kode_pesanan', $kode)
             ->where('user_id', Auth::id())
             ->firstOrFail();

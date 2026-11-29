@@ -843,6 +843,30 @@ body.admin-shell .glass-card {
         0 12px 32px -14px rgb(0 0 0 / 0.55) !important;
 }
 
+body.admin-shell .glass-card.absolute {
+    position: absolute !important;
+    top: 100%;
+    z-index: 60 !important;
+    background: rgb(var(--surface)) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: var(--shadow-lg) !important;
+}
+body.admin-shell .glass-card.absolute::before {
+    display: none !important;
+}
+body.admin-shell .glass-card.absolute.overflow-y-auto {
+    overflow-y: auto !important;
+}
+html:not([data-theme="dark"]) body.admin-shell [id$="Modal"] .glass-card.absolute {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+}
+[data-theme="dark"] body.admin-shell [id$="Modal"] .glass-card.absolute {
+    background: #1e293b !important;
+    border: 1px solid #475569 !important;
+}
+
 body.admin-shell .glass-card::before {
     content: '';
     position: absolute;
