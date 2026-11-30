@@ -56,6 +56,19 @@ class PesananController extends Controller
 
         $pesanan = $query->paginate(10)->withQueryString();
 
+        $modalPayloads = $pesanan->getCollection()
+            ->mapWithKeys(fn (Pesanan $p) => [$p->id => $this->buildModalPayload($p)])
+            ->all();
+
+        $openPesananModal = null;
+        if ($request->filled('detail')) {
+            $openOrder = Pesanan::with(['user', 'detail', 'refund', 'pembayaran'])
+                ->find((int) $request->detail);
+            if ($openOrder) {
+                $openPesananModal = $this->buildModalPayload($openOrder);
+            }
+        }
+
         $stats = [
             'pending' => Pesanan::where('order_status', 'pending')->count(),
             'diproses' => Pesanan::where('order_status', 'diproses')->count(),
@@ -64,13 +77,75 @@ class PesananController extends Controller
             'dibatalkan' => Pesanan::where('order_status', 'dibatalkan')->count(),
         ];
 
-        return view('admin.pesanan.index', compact('pesanan', 'stats'));
+        return view('admin.pesanan.index', compact('pesanan', 'stats', 'modalPayloads', 'openPesananModal'));
     }
 
     public function show(Pesanan $pesanan)
     {
-        $pesanan->load(['user', 'detail', 'pembayaran', 'refund']);
-        return view('admin.pesanan.show', compact('pesanan'));
+        return redirect()->route('admin.pesanan.index', ['detail' => $pesanan->id]);
+    }
+
+    private function buildModalPayload(Pesanan $p): array
+    {
+        return [
+            'id' => $p->id,
+            'kode' => $p->kode_pesanan,
+            'order_status' => $p->order_status,
+            'tanggal' => $p->tanggal_order->format('d M Y, H:i'),
+            'alamat' => $p->alamat_pengiriman,
+            'catatan' => $p->catatan,
+            'subtotal' => (int) $p->subtotal,
+            'ongkir' => (int) $p->ongkir,
+            'jarak_km' => (float) $p->jarak_km,
+            'total_harga' => (int) $p->total_harga,
+            'payment_method' => $p->payment_method,
+            'payment_status' => $p->payment_status,
+            'bank_tujuan' => $p->bank_tujuan,
+            'va_number' => $p->va_number,
+            'alasan_batal' => $p->alasan_batal,
+            'delivery_type' => $p->delivery_type,
+            'delivery_label' => $p->delivery_label,
+            'estimasi_menit' => (int) ($p->estimasi_menit ?? Pesanan::defaultEtaMinutes($p)),
+            'has_saved_eta' => $p->estimasi_menit !== null && $p->estimasi_tiba !== null,
+            'estimasi_tiba_wib' => $p->estimasi_tiba
+                ? $p->estimasi_tiba->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
+                : null,
+            'status_kurir' => $p->status_kurir ?? ($p->order_status === 'dikirim'
+                ? ($p->delivery_type === 'pickup' ? 'siap_diambil' : 'menuju_lokasi')
+                : 'menyiapkan'),
+            'status_kurir_label' => $p->status_kurir_label,
+            'is_tracking_active' => $p->lat_kurir !== null && $p->lng_kurir !== null,
+            'lokasi_updated_at' => $p->lokasi_updated_at?->toIso8601String(),
+            'user' => [
+                'username' => $p->user->username ?? '-',
+                'email' => $p->user->email ?? '-',
+                'no_telepon' => $p->user->no_telepon ?? '-',
+            ],
+            'items' => $p->detail->map(fn ($d) => [
+                'nama' => $d->nama_item,
+                'harga' => (int) $d->harga_satuan,
+                'qty' => $d->jumlah,
+                'subtotal' => (int) $d->subtotal,
+            ])->values()->toArray(),
+            'pembayaran' => $p->pembayaran ? [
+                'status' => $p->pembayaran->status_pembayaran,
+                'bukti' => $p->pembayaran->bukti_transfer ? asset('storage/' . $p->pembayaran->bukti_transfer) : null,
+            ] : null,
+            'refund' => $p->refund ? [
+                'nominal' => (int) $p->refund->nominal_refund,
+                'alasan' => $p->refund->alasan_batal,
+                'status' => $p->refund->status_refund,
+                'nama_bank' => $p->refund->nama_bank,
+                'nomor_rekening' => $p->refund->nomor_rekening,
+                'atas_nama' => $p->refund->atas_nama,
+            ] : null,
+            'route_update_status' => route('admin.pesanan.updateStatus', $p->id),
+            'route_verifikasi' => route('admin.pesanan.verifikasi', $p->id),
+            'route_batalkan' => route('admin.pesanan.batalkan', $p->id),
+            'route_start_tracking' => route('admin.pesanan.startTracking', $p->id),
+            'route_update_lokasi' => route('admin.pesanan.updateLokasi', $p->id),
+            'route_stop_tracking' => route('admin.pesanan.stopTracking', $p->id),
+        ];
     }
 
     public function updateStatus(Request $request, Pesanan $pesanan)

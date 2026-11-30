@@ -219,7 +219,7 @@
                             'dibatalkan' => 'background: rgb(var(--danger-soft)); color: rgb(var(--danger));',
                         ][$p->order_status] ?? 'background: rgb(var(--bg-secondary)); color: rgb(var(--text-secondary));';
                     @endphp
-                    <tr class="cursor-pointer hover:opacity-80 transition" style="border-bottom: 1px solid rgb(var(--border-soft));" onclick="window.location='{{ route('admin.pesanan.show', $p->id) }}'">
+                    <tr class="cursor-pointer hover:opacity-80 transition" style="border-bottom: 1px solid rgb(var(--border-soft));" onclick="window.location='{{ route('admin.pesanan.index', ['detail' => $p->id]) }}'">
                         <td class="py-3 pr-2 font-semibold" style="color: rgb(var(--text-primary));">#{{ $p->kode_pesanan }}</td>
                         <td class="py-3 pr-2" style="color: rgb(var(--text-secondary));">{{ $p->user->username ?? '-' }}</td>
                         <td class="py-3 pr-2" style="color: rgb(var(--text-secondary));">{{ $p->tanggal_order->format('d M Y') }}</td>

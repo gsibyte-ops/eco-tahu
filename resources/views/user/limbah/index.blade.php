@@ -69,8 +69,8 @@
                 <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
                     {{-- FIX: Foreach diganti jadi $limbah as $l --}}
                     @foreach ($limbah as $l)
-                        <div class="surface relative group flex flex-col rounded-xl sm:rounded-2xl overflow-hidden">
-                            <div class="block relative overflow-hidden aspect-square">
+                        <div class="surface limbah-card relative group flex flex-col rounded-xl sm:rounded-2xl overflow-hidden transition">
+                            <a href="{{ route('user.limbah.show', $l->slug) }}" class="block relative overflow-hidden aspect-square">
                                 <div class="w-full h-full flex items-center justify-center" style="background: rgb(var(--bg-secondary));">
                                     @if ($l->gambar)
                                         <img src="{{ asset('storage/' . $l->gambar) }}" alt="{{ $l->nama_limbah }}" class="w-full h-full object-cover transition duration-500 group-hover:scale-110">
@@ -78,7 +78,7 @@
                                         <x-icon name="recycle" class="w-12 h-12 opacity-40" style="color: rgb(var(--accent));" />
                                     @endif
                                 </div>
-                            </div>
+                            </a>
                             <div class="p-2.5 sm:p-4 flex flex-col flex-1">
                                 <span class="pill-accent text-[8px] sm:text-[10px] self-start mb-1.5">{{ $l->kategori->nama_kategori ?? 'Limbah' }}</span>
                                 <h3 class="font-bold text-[15px] sm:text-base line-clamp-2 min-h-[42px] sm:min-h-[48px] mb-1.5 leading-snug" style="color: rgb(var(--text-primary));">

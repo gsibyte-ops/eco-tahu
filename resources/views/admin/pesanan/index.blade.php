@@ -158,53 +158,7 @@
             <tbody>
                 @forelse ($pesanan as $p)
                     @php
-                        $modalData = [
-                            'id' => $p->id,
-                            'kode' => $p->kode_pesanan,
-                            'order_status' => $p->order_status,
-                            'tanggal' => $p->tanggal_order->format('d M Y, H:i'),
-                            'alamat' => $p->alamat_pengiriman,
-                            'catatan' => $p->catatan,
-                            'subtotal' => (int) $p->subtotal,
-                            'ongkir' => (int) $p->ongkir,
-                            'jarak_km' => (float) $p->jarak_km,
-                            'total_harga' => (int) $p->total_harga,
-                            'payment_method' => $p->payment_method,
-                            'payment_status' => $p->payment_status,
-                            'delivery_type' => $p->delivery_type,
-                            'delivery_label' => $p->delivery_label,
-                            'is_tracking_active' => $p->lat_kurir !== null && $p->lng_kurir !== null,
-                            'lokasi_updated_at' => $p->lokasi_updated_at?->toIso8601String(),
-                            'user' => [
-                                'username' => $p->user->username ?? '-',
-                                'email' => $p->user->email ?? '-',
-                                'no_telepon' => $p->user->no_telepon ?? '-',
-                            ],
-                            'items' => $p->detail->map(fn ($d) => [
-                                'nama' => $d->nama_item,
-                                'harga' => (int) $d->harga_satuan,
-                                'qty' => $d->jumlah,
-                                'subtotal' => (int) $d->subtotal,
-                            ])->values()->toArray(),
-                            'pembayaran' => $p->pembayaran ? [
-                                'status' => $p->pembayaran->status_pembayaran,
-                                'bukti' => $p->pembayaran->bukti_transfer ? asset('storage/' . $p->pembayaran->bukti_transfer) : null,
-                            ] : null,
-                            'refund' => $p->refund ? [
-                                'nominal' => (int) $p->refund->nominal_refund,
-                                'alasan' => $p->refund->alasan_batal,
-                                'status' => $p->refund->status_refund,
-                                'nama_bank' => $p->refund->nama_bank,
-                                'nomor_rekening' => $p->refund->nomor_rekening,
-                                'atas_nama' => $p->refund->atas_nama,
-                            ] : null,
-                            'route_update_status' => route('admin.pesanan.updateStatus', $p->id),
-                            'route_verifikasi' => route('admin.pesanan.verifikasi', $p->id),
-                            'route_batalkan' => route('admin.pesanan.batalkan', $p->id),
-                            'route_start_tracking' => route('admin.pesanan.startTracking', $p->id),
-                            'route_update_lokasi' => route('admin.pesanan.updateLokasi', $p->id),
-                            'route_stop_tracking' => route('admin.pesanan.stopTracking', $p->id),
-                        ];
+                        $modalData = $modalPayloads[$p->id];
 
                         $statusStyle = [
                             'pending'    => 'background: rgb(var(--warning-soft)); color: rgb(var(--warning));',
@@ -396,6 +350,16 @@
                         <p class="text-xs mb-0.5" style="color: rgb(var(--text-muted));">Status Pembayaran</p>
                         <p class="font-semibold" id="mPaymentStatus"></p>
                     </div>
+                    <div id="mBankWrap" class="hidden col-span-2 grid grid-cols-2 gap-3 pt-2" style="border-top: 1px dashed rgb(var(--border-soft));">
+                        <div>
+                            <p class="text-xs mb-0.5" style="color: rgb(var(--text-muted));">Bank Tujuan</p>
+                            <p class="font-semibold" style="color: rgb(var(--text-primary));" id="mBankTujuan"></p>
+                        </div>
+                        <div>
+                            <p class="text-xs mb-0.5" style="color: rgb(var(--text-muted));">Nomor VA</p>
+                            <p class="font-semibold font-mono text-xs break-all" style="color: rgb(var(--text-primary));" id="mVaNumber"></p>
+                        </div>
+                    </div>
                 </div>
                 <div id="mBuktiWrapper" class="mt-2 hidden">
                     <p class="text-xs mb-1" style="color: rgb(var(--text-muted));">Bukti Transfer (Klik untuk perbesar)</p>
@@ -441,6 +405,58 @@
                 <p class="text-[10px] mt-2 leading-relaxed" style="color: rgb(var(--info));">
                     GPS akan aktif saat Anda klik "Mulai Antar". Update tiap 30 detik.
                 </p>
+            </div>
+            <div id="mEtaBox" class="hidden rounded-xl p-3.5 space-y-3" style="background: rgb(var(--bg-secondary) / 0.6); border: 1px solid rgb(var(--border-soft));">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs font-bold uppercase tracking-wide" style="color: rgb(var(--text-muted));">Update Status &amp; Kurir</p>
+                    <span id="mEtaCurrentBadge" class="hidden text-[11px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums" style="background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));"></span>
+                </div>
+                <div id="mCourierCurrentBox" class="hidden px-3 py-2 rounded-xl text-xs" style="background: rgb(var(--brand-soft) / 0.55); border: 1px solid rgb(var(--brand) / 0.2); color: rgb(var(--text-primary));">
+                    <span class="font-semibold" style="color: rgb(var(--brand-strong));">Aktivitas Kurir Saat Ini:</span>
+                    <span id="mCourierCurrentText"></span>
+                </div>
+                <form id="mEtaForm" method="POST" action="" class="space-y-3" onsubmit="return confirm('Update status pesanan &amp; kirim notifikasi ke pelanggan?')">
+                    @csrf
+                    <input type="hidden" name="_method" value="PATCH">
+                    <div>
+                        <label for="mEtaOrderStatus" class="block text-xs font-semibold mb-1" style="color: rgb(var(--text-muted));">Status Pesanan</label>
+                        <select id="mEtaOrderStatus" name="order_status" required onchange="onModalOrderStatusChange()"
+                                class="glass-input w-full px-3 py-2 text-sm" style="color: rgb(var(--text-primary));">
+                            <option value="pending">Pending</option>
+                            <option value="diproses">Diproses</option>
+                            <option value="dikirim">Dikirim</option>
+                            <option value="selesai">Selesai</option>
+                        </select>
+                    </div>
+                    <div id="mEtaCourierFields" class="hidden space-y-3 pt-1">
+                        <div>
+                            <label for="mEtaCourierStatus" class="block text-xs font-semibold mb-1" style="color: rgb(var(--text-muted));">Status Kurir / Driver</label>
+                            <select id="mEtaCourierStatus" name="status_kurir" class="glass-input w-full px-3 py-2 text-sm" style="color: rgb(var(--text-primary));"></select>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label for="mEtaMenit" class="text-xs font-semibold" style="color: rgb(var(--text-muted));">Perkiraan Tiba (menit)</label>
+                                <span id="mEtaClockPreview" class="text-[11px] font-semibold tabular-nums" style="color: rgb(var(--brand-strong));">Sekitar -</span>
+                            </div>
+                            <input type="number" id="mEtaMenit" name="estimasi_menit" min="1" max="1440" placeholder="Misal: 30"
+                                   oninput="syncModalEtaPreview()"
+                                   class="glass-input w-full px-3 py-2 text-sm tabular-nums" style="color: rgb(var(--text-primary));">
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                @foreach ([15, 30, 45, 60] as $preset)
+                                    <button type="button" data-eta-preset="{{ $preset }}" onclick="setModalEtaPreset({{ $preset }})"
+                                            class="m-eta-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition"
+                                            style="border-color: rgb(var(--border-soft)); color: rgb(var(--text-secondary));">
+                                        {{ $preset }} mnt
+                                    </button>
+                                @endforeach
+                            </div>
+                            <p id="mEtaHint" class="hidden text-[11px] mt-1.5 leading-relaxed" style="color: rgb(var(--text-muted));"></p>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary w-full py-2.5 text-sm font-bold">
+                        Update Status &amp; Info Kurir
+                    </button>
+                </form>
             </div>
             <div id="mActionWrapper" class="rounded-xl p-3" style="background: rgb(var(--bg-secondary) / 0.6);">
                 <p class="text-xs font-bold uppercase mb-2" style="color: rgb(var(--text-muted));">Aksi Cepat</p>
@@ -714,6 +730,15 @@
         payStatus.textContent = data.payment_status.charAt(0).toUpperCase() + data.payment_status.slice(1);
         payStatus.style.color = PAYMENT_STATUS_COLORS[data.payment_status] || 'rgb(var(--text-muted))';
 
+        const bankWrap = document.getElementById('mBankWrap');
+        if (data.bank_tujuan || data.va_number) {
+            document.getElementById('mBankTujuan').textContent = data.bank_tujuan || '-';
+            document.getElementById('mVaNumber').textContent = data.va_number || '-';
+            bankWrap.classList.remove('hidden');
+        } else {
+            bankWrap.classList.add('hidden');
+        }
+
         const buktiWrapper = document.getElementById('mBuktiWrapper');
         if (data.pembayaran && data.pembayaran.bukti) {
             document.getElementById('mBukti').src = data.pembayaran.bukti;
@@ -757,7 +782,133 @@
             stopTrackingCleanup();
         }
 
+        populateModalEtaBox(data);
         renderActionButton(data);
+    }
+
+    const COURIER_STATUS_OPTIONS = {
+        pickup: [
+            { value: 'menyiapkan', label: 'Admin sedang menyiapkan pesanan' },
+            { value: 'siap_diambil', label: 'Pesanan sudah siap diambil di lokasi EcoTahu' },
+        ],
+        delivery: [
+            { value: 'menyiapkan', label: 'Admin sedang menyiapkan pesanan' },
+            { value: 'menuju_lokasi', label: 'Kurir sedang dalam perjalanan menuju lokasimu' },
+            { value: 'hampir_sampai', label: 'Kurir sudah dekat di sekitar lokasimu (±5 menit lagi)' },
+            { value: 'sudah_di_lokasi', label: 'Kurir sudah tiba di lokasi tujuan' },
+        ],
+    };
+    let currentModalDeliveryType = 'delivery';
+
+    function populateModalEtaBox(data) {
+        const box = document.getElementById('mEtaBox');
+        if (!box) return;
+        if (data.order_status === 'selesai' || data.order_status === 'dibatalkan') {
+            box.classList.add('hidden');
+            return;
+        }
+        box.classList.remove('hidden');
+        currentModalDeliveryType = data.delivery_type || 'delivery';
+
+        document.getElementById('mEtaForm').action = data.route_update_status;
+
+        const badge = document.getElementById('mEtaCurrentBadge');
+        if (data.has_saved_eta && data.estimasi_tiba_wib) {
+            badge.textContent = `ETA ±${data.estimasi_menit} mnt (${data.estimasi_tiba_wib})`;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+
+        const courierBox = document.getElementById('mCourierCurrentBox');
+        const courierText = document.getElementById('mCourierCurrentText');
+        if (data.status_kurir_label) {
+            courierText.textContent = data.status_kurir_label;
+            courierBox.classList.remove('hidden');
+        } else {
+            courierBox.classList.add('hidden');
+        }
+
+        const courierSelect = document.getElementById('mEtaCourierStatus');
+        const options = COURIER_STATUS_OPTIONS[currentModalDeliveryType] || COURIER_STATUS_OPTIONS.delivery;
+        courierSelect.innerHTML = '';
+        options.forEach(opt => {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.label;
+            courierSelect.appendChild(optionEl);
+        });
+
+        document.getElementById('mEtaOrderStatus').value = data.order_status;
+        const fallbackCourier = currentModalDeliveryType === 'pickup' ? 'siap_diambil' : 'menuju_lokasi';
+        const chosenCourier = data.status_kurir || (data.order_status === 'dikirim' ? fallbackCourier : 'menyiapkan');
+        courierSelect.value = options.some(o => o.value === chosenCourier) ? chosenCourier : options[0].value;
+
+        document.getElementById('mEtaMenit').value = data.estimasi_menit || 15;
+
+        const hintEl = document.getElementById('mEtaHint');
+        if (Number(data.jarak_km) > 0) {
+            hintEl.textContent = `Default otomatis dari jarak ${data.jarak_km} km. Bisa diubah kapan saja & otomatis push notif ke HP user.`;
+            hintEl.classList.remove('hidden');
+        } else {
+            hintEl.classList.add('hidden');
+        }
+
+        syncModalCourierFieldsVisibility();
+        syncModalEtaPreview();
+    }
+
+    function syncModalCourierFieldsVisibility() {
+        const status = document.getElementById('mEtaOrderStatus').value;
+        const fieldsWrap = document.getElementById('mEtaCourierFields');
+        const courierSelect = document.getElementById('mEtaCourierStatus');
+        const etaInput = document.getElementById('mEtaMenit');
+        const show = status === 'diproses' || status === 'dikirim';
+        fieldsWrap.classList.toggle('hidden', !show);
+        courierSelect.disabled = !show;
+        etaInput.disabled = !show;
+    }
+
+    function onModalOrderStatusChange() {
+        const st = document.getElementById('mEtaOrderStatus').value;
+        const cs = document.getElementById('mEtaCourierStatus');
+        if (st === 'diproses' && cs.value !== 'menyiapkan') {
+            cs.value = 'menyiapkan';
+        } else if (st === 'dikirim' && cs.value === 'menyiapkan') {
+            cs.value = currentModalDeliveryType === 'pickup' ? 'siap_diambil' : 'menuju_lokasi';
+        }
+        syncModalCourierFieldsVisibility();
+    }
+
+    function setModalEtaPreset(mins) {
+        const input = document.getElementById('mEtaMenit');
+        input.value = mins;
+        syncModalEtaPreview();
+    }
+
+    function syncModalEtaPreview() {
+        const input = document.getElementById('mEtaMenit');
+        const previewEl = document.getElementById('mEtaClockPreview');
+        const m = parseInt(input.value, 10);
+        if (!m || m < 1) {
+            previewEl.textContent = 'Sekitar -';
+        } else {
+            const target = new Date(Date.now() + m * 60000);
+            const clock = target.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Asia/Jakarta',
+            });
+            previewEl.textContent = `Sekitar ${clock} WIB`;
+        }
+
+        document.querySelectorAll('#mEtaBox .m-eta-preset').forEach(btn => {
+            const val = parseInt(btn.getAttribute('data-eta-preset'), 10);
+            const active = m === val;
+            btn.style.background = active ? 'rgb(var(--brand))' : 'transparent';
+            btn.style.color = active ? '#ffffff' : 'rgb(var(--text-secondary))';
+            btn.style.borderColor = active ? 'rgb(var(--brand))' : 'rgb(var(--border-soft))';
+        });
     }
 
     // === FUNGSI BARU: NENTUIN TOMBOL BERDASARKAN STATUS & TIPE (PAKE FORM HTML BIAR PASTI JALAN) ===
@@ -777,7 +928,7 @@
             html = `
                 <div class="text-center py-4">
                     <p class="text-sm font-bold" style="color: rgb(var(--danger));">Pesanan Dibatalkan</p>
-                    <p class="text-xs mt-1" style="color: rgb(var(--text-muted));">Pesanan ini sudah tidak berlaku.</p>
+                    <p id="mCancelReasonText" class="text-xs mt-1" style="color: rgb(var(--text-muted));">Pesanan ini sudah tidak berlaku.</p>
                 </div>`;
         }
         else if (data.order_status === 'pending') {
@@ -846,6 +997,13 @@
         }
 
         container.innerHTML = html;
+
+        if (data.order_status === 'dibatalkan' && data.alasan_batal) {
+            const reasonEl = document.getElementById('mCancelReasonText');
+            if (reasonEl) {
+                reasonEl.textContent = 'Alasan: ' + data.alasan_batal;
+            }
+        }
     }
 
     function setTrackingUI(active, updatedAt = null) {
@@ -982,5 +1140,16 @@
             return !!data.success;
         } catch (e) { console.warn('Kirim lokasi error:', e); return false; }
     }
+
+    @if (!empty($openPesananModal))
+    document.addEventListener('DOMContentLoaded', function () {
+        openPesananModal(@json($openPesananModal, JSON_HEX_APOS | JSON_HEX_QUOT));
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('detail')) {
+            url.searchParams.delete('detail');
+            window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+        }
+    });
+    @endif
 </script>
 @endpush
