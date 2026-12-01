@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\UpdatePesanan;
 use App\Support\FirstOrderPromo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -156,171 +157,192 @@ class PesananController extends Controller
             $ongkir = 0;
         }
 
-        // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
-        $sortedItems = collect($validated['items'])->sortBy(function ($item) {
-            $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
-            return ($isLimbah ? 'limbah' : 'produk') . '-' . str_pad((string) $item['produk_id'], 10, '0', STR_PAD_LEFT);
-        })->values()->all();
+        // Kunci atomik per user_id agar 1 akun tidak bisa double-checkout bersamaan lintas Web & Mobile
+        $userId = $request->user()->id;
+        $checkoutLock = Cache::lock('checkout_user_' . $userId, 10);
+        if (!$checkoutLock->get()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Pesanan Anda sedang diproses di perangkat lain. Mohon tunggu beberapa detik.',
+            ], 429);
+        }
 
-        DB::beginTransaction();
         try {
-            // Kunci baris produk/limbah & hitung subtotal otoritatif di server agar bebas race condition
-            $serverSubtotal = 0;
-            $resolvedItems = [];
-            foreach ($sortedItems as $item) {
-                $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
-                $modelClass = $isLimbah ? Limbah::class : ProdukTahu::class;
-                $model = $modelClass::where('id', $item['produk_id'])->lockForUpdate()->first();
+            if (Pesanan::where('user_id', $userId)->where('created_at', '>=', now()->subSeconds(5))->exists()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Pesanan Anda baru saja diproses. Cek menu Pesanan Saya atau tunggu beberapa detik.',
+                ], 429);
+            }
 
-                if (!$model) {
-                    DB::rollBack();
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Item dengan ID ' . $item['produk_id'] . ' tidak ditemukan.',
-                    ], 404);
+            // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
+            $sortedItems = collect($validated['items'])->sortBy(function ($item) {
+                $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
+                return ($isLimbah ? 'limbah' : 'produk') . '-' . str_pad((string) $item['produk_id'], 10, '0', STR_PAD_LEFT);
+            })->values()->all();
+
+            DB::beginTransaction();
+            try {
+                // Kunci baris produk/limbah & hitung subtotal otoritatif di server agar bebas race condition
+                $serverSubtotal = 0;
+                $resolvedItems = [];
+                foreach ($sortedItems as $item) {
+                    $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
+                    $modelClass = $isLimbah ? Limbah::class : ProdukTahu::class;
+                    $model = $modelClass::where('id', $item['produk_id'])->lockForUpdate()->first();
+
+                    if (!$model) {
+                        DB::rollBack();
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => 'Item dengan ID ' . $item['produk_id'] . ' tidak ditemukan.',
+                        ], 404);
+                    }
+
+                    if ($model->stok < $item['qty']) {
+                        DB::rollBack();
+                        $nama = $isLimbah ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => "Stok {$nama} tidak mencukupi (sisa: {$model->stok}).",
+                        ], 422);
+                    }
+
+                    $hargaUnit = (int) round((float) $model->harga);
+                    $qty = (int) $item['qty'];
+                    $serverSubtotal += $hargaUnit * $qty;
+                    $resolvedItems[] = [
+                        'model_class' => $modelClass,
+                        'model'       => $model,
+                        'is_limbah'   => $isLimbah,
+                        'qty'         => $qty,
+                        'harga_unit'  => $hargaUnit,
+                    ];
                 }
 
-                if ($model->stok < $item['qty']) {
+                // Cek minimum pembelian untuk delivery
+                if ($deliveryTypeClean === 'delivery' && $serverSubtotal < self::MINIMAL_PEMBELIAN_DELIVERY) {
                     DB::rollBack();
-                    $nama = $isLimbah ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
                     return response()->json([
                         'status' => 'error',
-                        'message' => "Stok {$nama} tidak mencukupi (sisa: {$model->stok}).",
+                        'message' => 'Minimum pembelian untuk pengiriman adalah Rp ' . number_format(self::MINIMAL_PEMBELIAN_DELIVERY, 0, ',', '.') . '.',
                     ], 422);
                 }
 
-                $hargaUnit = (int) round((float) $model->harga);
-                $qty = (int) $item['qty'];
-                $serverSubtotal += $hargaUnit * $qty;
-                $resolvedItems[] = [
-                    'model_class' => $modelClass,
-                    'model'       => $model,
-                    'is_limbah'   => $isLimbah,
-                    'qty'         => $qty,
-                    'harga_unit'  => $hargaUnit,
-                ];
-            }
+                $recipientPhoneRaw = $validated['no_telepon'] ?? $request->user()->no_telepon;
+                $promo = FirstOrderPromo::evaluate($request->user(), $serverSubtotal, $recipientPhoneRaw);
+                $diskon = $promo['applied'] ? (int) $promo['diskon'] : 0;
+                $totalHarga = max(0, $serverSubtotal - $diskon) + $ongkir;
 
-            // Cek minimum pembelian untuk delivery
-            if ($deliveryTypeClean === 'delivery' && $serverSubtotal < self::MINIMAL_PEMBELIAN_DELIVERY) {
-                DB::rollBack();
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'Minimum pembelian untuk pengiriman adalah Rp ' . number_format(self::MINIMAL_PEMBELIAN_DELIVERY, 0, ',', '.') . '.',
-                ], 422);
-            }
+                $kodePesanan = !empty($validated['kode_pesanan'])
+                    ? $validated['kode_pesanan']
+                    : ('ETI' . date('ymdHis') . strtoupper(Str::random(4)));
 
-            $recipientPhoneRaw = $validated['no_telepon'] ?? $request->user()->no_telepon;
-            $promo = FirstOrderPromo::evaluate($request->user(), $serverSubtotal, $recipientPhoneRaw);
-            $diskon = $promo['applied'] ? (int) $promo['diskon'] : 0;
-            $totalHarga = max(0, $serverSubtotal - $diskon) + $ongkir;
+                // Generate VA bila metode Transfer
+                $vaNumber = null;
+                $bankTujuan = $validated['bank_tujuan'] ?? null;
+                if ($validated['payment_method'] === 'Transfer' && $bankTujuan) {
+                    $prefix = [
+                        'BCA'     => '8808',
+                        'BRI'     => '26215',
+                        'Mandiri' => '8888',
+                        'BNI'     => '8810',
+                    ][$bankTujuan] ?? '8888';
 
-            $kodePesanan = !empty($validated['kode_pesanan'])
-                ? $validated['kode_pesanan']
-                : ('ETI' . date('ymdHis') . strtoupper(Str::random(4)));
+                    $numericPart = preg_replace('/[^0-9]/', '', $kodePesanan);
+                    $vaNumber = $prefix . str_pad(substr($numericPart, -8), 8, '0', STR_PAD_LEFT);
+                }
 
-            // Generate VA bila metode Transfer
-            $vaNumber = null;
-            $bankTujuan = $validated['bank_tujuan'] ?? null;
-            if ($validated['payment_method'] === 'Transfer' && $bankTujuan) {
-                $prefix = [
-                    'BCA'     => '8808',
-                    'BRI'     => '26215',
-                    'Mandiri' => '8888',
-                    'BNI'     => '8810',
-                ][$bankTujuan] ?? '8888';
-
-                $numericPart = preg_replace('/[^0-9]/', '', $kodePesanan);
-                $vaNumber = $prefix . str_pad(substr($numericPart, -8), 8, '0', STR_PAD_LEFT);
-            }
-
-            $pesanan = Pesanan::create([
-                'user_id'             => $request->user()->id,
-                'kode_pesanan'        => $kodePesanan,
-                'subtotal'            => $serverSubtotal,
-                'diskon'              => $diskon,
-                'ongkir'              => $ongkir,
-                'jarak_km'            => $jarak,
-                'lat_tujuan'          => $latTujuan,
-                'lng_tujuan'          => $lngTujuan,
-                'pakai_pin'           => $pakaiPin,
-                'total_harga'         => $totalHarga,
-                'payment_method'      => $validated['payment_method'],
-                'delivery_type'       => $deliveryTypeClean,
-                'bank_tujuan'         => $bankTujuan,
-                'va_number'           => $vaNumber,
-                'payment_status'      => 'pending',
-                'order_status'        => 'pending',
-                'alamat_pengiriman'   => $validated['alamat'],
-                'no_telepon_penerima' => FirstOrderPromo::normalizePhone($recipientPhoneRaw),
-                'kecamatan'           => $request->kecamatan,
-                'catatan'             => $validated['catatan'] ?? null,
-                'tanggal_order'       => now(),
-                'expired_at'          => $validated['payment_method'] === 'Transfer' ? now()->addHours(24) : null,
-            ]);
-
-            // Buat Detail Pesanan & kurangi stok
-            foreach ($resolvedItems as $resolved) {
-                $model = $resolved['model'];
-                $namaItem = $resolved['is_limbah'] ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
-
-                DetailPesanan::create([
-                    'pesanan_id'   => $pesanan->id,
-                    'item_type'    => $resolved['model_class'],
-                    'item_id'      => $model->id,
-                    'nama_item'    => $namaItem,
-                    'harga_satuan' => $resolved['harga_unit'],
-                    'jumlah'       => $resolved['qty'],
-                    'subtotal'     => $resolved['harga_unit'] * $resolved['qty'],
+                $pesanan = Pesanan::create([
+                    'user_id'             => $userId,
+                    'kode_pesanan'        => $kodePesanan,
+                    'subtotal'            => $serverSubtotal,
+                    'diskon'              => $diskon,
+                    'ongkir'              => $ongkir,
+                    'jarak_km'            => $jarak,
+                    'lat_tujuan'          => $latTujuan,
+                    'lng_tujuan'          => $lngTujuan,
+                    'pakai_pin'           => $pakaiPin,
+                    'total_harga'         => $totalHarga,
+                    'payment_method'      => $validated['payment_method'],
+                    'delivery_type'       => $deliveryTypeClean,
+                    'bank_tujuan'         => $bankTujuan,
+                    'va_number'           => $vaNumber,
+                    'payment_status'      => 'pending',
+                    'order_status'        => 'pending',
+                    'alamat_pengiriman'   => $validated['alamat'],
+                    'no_telepon_penerima' => FirstOrderPromo::normalizePhone($recipientPhoneRaw),
+                    'kecamatan'           => $request->kecamatan,
+                    'catatan'             => $validated['catatan'] ?? null,
+                    'tanggal_order'       => now(),
+                    'expired_at'          => $validated['payment_method'] === 'Transfer' ? now()->addHours(24) : null,
                 ]);
 
-                $model->decrement('stok', $resolved['qty']);
-            }
+                // Buat Detail Pesanan & kurangi stok
+                foreach ($resolvedItems as $resolved) {
+                    $model = $resolved['model'];
+                    $namaItem = $resolved['is_limbah'] ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
 
-            // Buat Record Pembayaran
-            Pembayaran::create([
-                'pesanan_id'        => $pesanan->id,
-                'metode_pembayaran' => $validated['payment_method'],
-                'status_pembayaran' => 'pending',
-                'jumlah_bayar'      => $totalHarga,
-            ]);
+                    DetailPesanan::create([
+                        'pesanan_id'   => $pesanan->id,
+                        'item_type'    => $resolved['model_class'],
+                        'item_id'      => $model->id,
+                        'nama_item'    => $namaItem,
+                        'harga_satuan' => $resolved['harga_unit'],
+                        'jumlah'       => $resolved['qty'],
+                        'subtotal'     => $resolved['harga_unit'] * $resolved['qty'],
+                    ]);
 
-            // Kirim notifikasi ke Admin
-            $admins = User::whereHas('role', function ($q) {
-                $q->where('nama_role', 'admin');
-            })->get();
+                    $model->decrement('stok', $resolved['qty']);
+                }
 
-            if ($admins->count() > 0) {
-                Notification::send($admins, new UpdatePesanan(
-                    "Pesanan baru masuk #{$pesanan->kode_pesanan} dari {$request->user()->username}",
-                    route('admin.pesanan.show', $pesanan->id)
+                // Buat Record Pembayaran
+                Pembayaran::create([
+                    'pesanan_id'        => $pesanan->id,
+                    'metode_pembayaran' => $validated['payment_method'],
+                    'status_pembayaran' => 'pending',
+                    'jumlah_bayar'      => $totalHarga,
+                ]);
+
+                // Kirim notifikasi ke Admin
+                $admins = User::whereHas('role', function ($q) {
+                    $q->where('nama_role', 'admin');
+                })->get();
+
+                if ($admins->count() > 0) {
+                    Notification::send($admins, new UpdatePesanan(
+                        "Pesanan baru masuk #{$pesanan->kode_pesanan} dari {$request->user()->username}",
+                        route('admin.pesanan.show', $pesanan->id)
+                    ));
+                }
+
+                // Kirim notifikasi ke User
+                $request->user()->notify(new UpdatePesanan(
+                    "Pesanan #{$pesanan->kode_pesanan} berhasil dibuat. Silakan selesaikan pembayaran.",
+                    route('user.pesanan.show', $pesanan->kode_pesanan)
                 ));
+
+                DB::commit();
+                \App\Support\CartStore::clearUser($request->user());
+
+                $pesanan->load(['detail.item', 'pembayaran']);
+
+                return response()->json([
+                    'status' => 'success',
+                    'message' => 'Pesanan berhasil dibuat!',
+                    'data' => $pesanan,
+                ], 201);
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                \Illuminate\Support\Facades\Log::error('API order store failed', ['user_id' => $request->user()?->id, 'error' => $e->getMessage()]);
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Gagal membuat pesanan. Silakan coba beberapa saat lagi.',
+                ], 500);
             }
-
-            // Kirim notifikasi ke User
-            $request->user()->notify(new UpdatePesanan(
-                "Pesanan #{$pesanan->kode_pesanan} berhasil dibuat. Silakan selesaikan pembayaran.",
-                route('user.pesanan.show', $pesanan->kode_pesanan)
-            ));
-
-            DB::commit();
-            \App\Support\CartStore::clearUser($request->user());
-
-            $pesanan->load(['detail.item', 'pembayaran']);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Pesanan berhasil dibuat!',
-                'data' => $pesanan,
-            ], 201);
-
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            \Illuminate\Support\Facades\Log::error('API order store failed', ['user_id' => $request->user()?->id, 'error' => $e->getMessage()]);
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Gagal membuat pesanan. Silakan coba beberapa saat lagi.',
-            ], 500);
+        } finally {
+            $checkoutLock->release();
         }
     }
 

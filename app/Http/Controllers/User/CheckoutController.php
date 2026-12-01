@@ -15,6 +15,7 @@ use App\Support\CartStore;
 use App\Support\FirstOrderPromo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Notification; // TAMBAHAN
@@ -158,111 +159,143 @@ class CheckoutController extends Controller
         $diskon = $promo['applied'] ? (int) $promo['diskon'] : 0;
         $total = max(0, $subtotal - $diskon) + $ongkir;
 
-        // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
-        $sortedCart = collect($cart)->sortBy(function ($item) {
-            return ($item['type'] ?? 'produk') . '-' . str_pad((string) ($item['id'] ?? 0), 10, '0', STR_PAD_LEFT);
-        })->values()->all();
-
-        DB::beginTransaction();
+        // Kunci atomik per user_id agar 1 akun tidak bisa double-checkout bersamaan lintas Web & Mobile
+        $checkoutLock = Cache::lock('checkout_user_' . Auth::id(), 10);
+        if (!$checkoutLock->get()) {
+            return back()->withInput()->with('error', 'Pesanan Anda sedang diproses di perangkat lain. Mohon tunggu beberapa detik.');
+        }
 
         try {
-            // Kunci baris produk/limbah di dalam transaksi agar tidak terjadi race condition / overselling
-            $lockedItems = [];
-            foreach ($sortedCart as $item) {
-                $locked = ($item['type'] ?? 'produk') === 'produk'
-                    ? ProdukTahu::where('id', $item['id'])->lockForUpdate()->first()
-                    : Limbah::where('id', $item['id'])->lockForUpdate()->first();
+            if (Pesanan::where('user_id', Auth::id())->where('created_at', '>=', now()->subSeconds(5))->exists()) {
+                return redirect()->route('user.pesanan.index')
+                    ->with('error', 'Pesanan Anda baru saja diproses. Silakan cek halaman Pesanan Saya atau tunggu beberapa detik.');
+            }
 
-                if (!$locked || $locked->stok < $item['qty']) {
-                    DB::rollBack();
-                    $sisa = $locked->stok ?? 0;
-                    return back()->with('error', "Stok {$item['nama']} tidak mencukupi (sisa: {$sisa}).");
+            // Pastikan keranjang belum dikosongkan oleh checkout dari perangkat lain
+            $freshCart = CartStore::getCartForUser(Auth::user());
+            if (empty($freshCart)) {
+                return redirect()->route('user.pesanan.index')
+                    ->with('error', 'Keranjang Anda sudah diproses di perangkat lain. Silakan cek halaman Pesanan Saya.');
+            }
+
+            // Hitung ulang subtotal, promo & total dari freshCart agar selalu konsisten dengan detail_pesanan
+            $subtotal = collect($freshCart)->sum(fn ($i) => $i['harga'] * $i['qty']);
+            if ($butuhOngkir && $subtotal < self::MINIMAL_PEMBELIAN_DELIVERY) {
+                return redirect()->route('user.cart.index')
+                    ->with('error', 'Minimum pembelian untuk pengiriman adalah Rp ' . number_format(self::MINIMAL_PEMBELIAN_DELIVERY, 0, ',', '.') . '.');
+            }
+            $promo = FirstOrderPromo::evaluate(Auth::user(), $subtotal, $validated['no_telepon']);
+            $diskon = $promo['applied'] ? (int) $promo['diskon'] : 0;
+            $total = max(0, $subtotal - $diskon) + $ongkir;
+
+            // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
+            $sortedCart = collect($freshCart)->sortBy(function ($item) {
+                return ($item['type'] ?? 'produk') . '-' . str_pad((string) ($item['id'] ?? 0), 10, '0', STR_PAD_LEFT);
+            })->values()->all();
+
+            DB::beginTransaction();
+
+            try {
+                // Kunci baris produk/limbah di dalam transaksi agar tidak terjadi race condition / overselling
+                $lockedItems = [];
+                foreach ($sortedCart as $item) {
+                    $locked = ($item['type'] ?? 'produk') === 'produk'
+                        ? ProdukTahu::where('id', $item['id'])->lockForUpdate()->first()
+                        : Limbah::where('id', $item['id'])->lockForUpdate()->first();
+
+                    if (!$locked || $locked->stok < $item['qty']) {
+                        DB::rollBack();
+                        $sisa = $locked->stok ?? 0;
+                        return back()->with('error', "Stok {$item['nama']} tidak mencukupi (sisa: {$sisa}).");
+                    }
+
+                    $lockedItems[] = ['cart' => $item, 'model' => $locked];
                 }
 
-                $lockedItems[] = ['cart' => $item, 'model' => $locked];
-            }
+                $kodePesanan = 'ETI' . date('ymdHis') . strtoupper(Str::random(4));
 
-            $kodePesanan = 'ETI' . date('ymdHis') . strtoupper(Str::random(4));
+                $vaNumber = null;
+                $bankTujuan = null;
+                if ($validated['payment_method'] === 'Transfer') {
+                    $bankTujuan = $validated['bank_tujuan'];
+                    $vaNumber = $this->generateVA($bankTujuan, $kodePesanan);
+                }
 
-            $vaNumber = null;
-            $bankTujuan = null;
-            if ($validated['payment_method'] === 'Transfer') {
-                $bankTujuan = $validated['bank_tujuan'];
-                $vaNumber = $this->generateVA($bankTujuan, $kodePesanan);
-            }
-
-            $pesanan = Pesanan::create([
-                'user_id'             => Auth::id(),
-                'kode_pesanan'        => $kodePesanan,
-                'subtotal'            => $subtotal,
-                'diskon'              => $diskon,
-                'ongkir'              => $ongkir,
-                'jarak_km'            => $jarak,
-                'lat_tujuan'          => $latTujuan,
-                'lng_tujuan'          => $lngTujuan,
-                'pakai_pin'           => $pakaiPin,
-                'total_harga'         => $total,
-                'payment_method'      => $validated['payment_method'],
-                'delivery_type'       => $validated['delivery_type'],
-                'bank_tujuan'         => $bankTujuan,
-                'va_number'           => $vaNumber,
-                'payment_status'      => 'pending',
-                'order_status'        => 'pending',
-                'alamat_pengiriman'   => $validated['alamat_pengiriman'] . ' | Penerima: ' . $validated['nama_penerima'] . ' | Telp: ' . $validated['no_telepon'],
-                'no_telepon_penerima' => FirstOrderPromo::normalizePhone($validated['no_telepon']),
-                'kecamatan'           => $kecamatan,
-                'catatan'             => $validated['catatan'],
-                'tanggal_order'       => now(),
-                'expired_at'          => $validated['payment_method'] === 'Transfer' ? now()->addHours(24) : null,
-            ]);
-
-            foreach ($lockedItems as $entry) {
-                $item = $entry['cart'];
-                $locked = $entry['model'];
-                $model = $item['type'] === 'produk' ? ProdukTahu::class : Limbah::class;
-
-                DetailPesanan::create([
-                    'pesanan_id'   => $pesanan->id,
-                    'item_type'    => $model,
-                    'item_id'      => $item['id'],
-                    'nama_item'    => $item['nama'],
-                    'harga_satuan' => $item['harga'],
-                    'jumlah'       => $item['qty'],
-                    'subtotal'     => $item['harga'] * $item['qty'],
+                $pesanan = Pesanan::create([
+                    'user_id'             => Auth::id(),
+                    'kode_pesanan'        => $kodePesanan,
+                    'subtotal'            => $subtotal,
+                    'diskon'              => $diskon,
+                    'ongkir'              => $ongkir,
+                    'jarak_km'            => $jarak,
+                    'lat_tujuan'          => $latTujuan,
+                    'lng_tujuan'          => $lngTujuan,
+                    'pakai_pin'           => $pakaiPin,
+                    'total_harga'         => $total,
+                    'payment_method'      => $validated['payment_method'],
+                    'delivery_type'       => $validated['delivery_type'],
+                    'bank_tujuan'         => $bankTujuan,
+                    'va_number'           => $vaNumber,
+                    'payment_status'      => 'pending',
+                    'order_status'        => 'pending',
+                    'alamat_pengiriman'   => $validated['alamat_pengiriman'] . ' | Penerima: ' . $validated['nama_penerima'] . ' | Telp: ' . $validated['no_telepon'],
+                    'no_telepon_penerima' => FirstOrderPromo::normalizePhone($validated['no_telepon']),
+                    'kecamatan'           => $kecamatan,
+                    'catatan'             => $validated['catatan'],
+                    'tanggal_order'       => now(),
+                    'expired_at'          => $validated['payment_method'] === 'Transfer' ? now()->addHours(24) : null,
                 ]);
 
-                $locked->decrement('stok', $item['qty']);
+                foreach ($lockedItems as $entry) {
+                    $item = $entry['cart'];
+                    $locked = $entry['model'];
+                    $model = $item['type'] === 'produk' ? ProdukTahu::class : Limbah::class;
+
+                    DetailPesanan::create([
+                        'pesanan_id'   => $pesanan->id,
+                        'item_type'    => $model,
+                        'item_id'      => $item['id'],
+                        'nama_item'    => $item['nama'],
+                        'harga_satuan' => $item['harga'],
+                        'jumlah'       => $item['qty'],
+                        'subtotal'     => $item['harga'] * $item['qty'],
+                    ]);
+
+                    $locked->decrement('stok', $item['qty']);
+                }
+
+                Pembayaran::create([
+                    'pesanan_id'        => $pesanan->id,
+                    'metode_pembayaran' => $validated['payment_method'],
+                    'status_pembayaran' => 'pending',
+                    'jumlah_bayar'      => $total,
+                ]);
+
+                // KIRIM NOTIFIKASI KE SEMUA ADMIN
+                $admins = User::whereHas('role', function($q) {
+                    $q->where('nama_role', 'admin');
+                })->get();
+
+                if ($admins->count() > 0) {
+                    Notification::send($admins, new UpdatePesanan(
+                        "Pesanan baru masuk #{$pesanan->kode_pesanan} dari " . Auth::user()->username,
+                        route('admin.pesanan.show', $pesanan->id)
+                    ));
+                }
+
+                DB::commit();
+                CartStore::clearUser(Auth::user());
+                session()->forget('cart');
+
+                return redirect()->route('user.checkout.success', $pesanan->kode_pesanan);
+
+            } catch (\Throwable $e) {
+                DB::rollBack();
+                \Illuminate\Support\Facades\Log::error('Checkout store failed', ['user_id' => Auth::id(), 'error' => $e->getMessage()]);
+                return back()->with('error', 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.');
             }
-
-            Pembayaran::create([
-                'pesanan_id'        => $pesanan->id,
-                'metode_pembayaran' => $validated['payment_method'],
-                'status_pembayaran' => 'pending',
-                'jumlah_bayar'      => $total,
-            ]);
-
-            // KIRIM NOTIFIKASI KE SEMUA ADMIN
-            $admins = User::whereHas('role', function($q) {
-                $q->where('nama_role', 'admin');
-            })->get();
-
-            if ($admins->count() > 0) {
-                Notification::send($admins, new UpdatePesanan(
-                    "Pesanan baru masuk #{$pesanan->kode_pesanan} dari " . Auth::user()->username,
-                    route('admin.pesanan.show', $pesanan->id)
-                ));
-            }
-
-            DB::commit();
-            CartStore::clearUser(Auth::user());
-            session()->forget('cart');
-
-            return redirect()->route('user.checkout.success', $pesanan->kode_pesanan);
-
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            \Illuminate\Support\Facades\Log::error('Checkout store failed', ['user_id' => Auth::id(), 'error' => $e->getMessage()]);
-            return back()->with('error', 'Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.');
+        } finally {
+            $checkoutLock->release();
         }
     }
 
