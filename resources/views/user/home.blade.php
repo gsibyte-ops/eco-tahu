@@ -635,6 +635,7 @@
         left: 50%;
         width: 88%;
         aspect-ratio: 1 / 1;
+        transform: translate(-50%, -50%);
         border-radius: 9999px;
         border: 1.5px dashed rgb(var(--brand) / 0.35);
         box-shadow: 0 0 35px rgb(var(--brand) / 0.12), inset 0 0 25px rgb(var(--brand) / 0.08);
@@ -649,6 +650,7 @@
         left: 50%;
         width: 72%;
         aspect-ratio: 1 / 1;
+        transform: translate(-50%, -50%);
         border-radius: 9999px;
         border: 1px solid rgb(var(--brand) / 0.25);
         border-top-color: rgb(var(--brand) / 0.7);
