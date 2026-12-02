@@ -14,6 +14,7 @@
     <div class="space-y-4 text-sm auth-hint">
         <p><strong>1. Bagaimana cara memesan tahu?</strong><br>Pilih produk, masukkan ke keranjang, dan lakukan checkout.</p>
         <p><strong>2. Bagaimana cara melacak pesanan?</strong><br>Masuk ke akun Anda dan buka menu "Pesanan".</p>
+        <p><strong>3. Apakah tersedia aplikasi Android?</strong><br>Ya! Anda bisa <button type="button" onclick="window.openDownloadApkModal()" class="auth-link font-semibold underline">unduh EcoTahu Android ({{ config('toko.mobile_app.version', 'v1.2.2') }})</button> resmi dari GitHub Releases.</p>
         <p><strong>Butuh bantuan lain?</strong><br>
             WhatsApp: <a href="https://wa.me/{{ config('toko.whatsapp') }}?text={{ urlencode('Halo Admin EcoTahu, saya butuh bantuan.') }}" target="_blank" rel="noopener noreferrer" class="auth-link">{{ config('toko.whatsapp_display') }}</a><br>
             Email: <a href="mailto:{{ config('toko.email') }}" class="auth-link">{{ config('toko.email') }}</a><br>

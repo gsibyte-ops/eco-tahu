@@ -1,6 +1,6 @@
 @extends('layouts.admin')
-@section('title', 'Kelola Resep Olahan Tahu')
-@section('page-title', 'Kelola Resep Olahan Tahu')
+@section('title', 'Kelola Resep')
+@section('page-title', 'Kelola Resep')
 
 @push('styles')
 <style>
@@ -46,8 +46,8 @@
 
 <div class="flex items-center justify-between mb-6 gap-4 flex-wrap">
     <div>
-        <h2 class="text-xl font-bold txt-primary">Daftar Resep Olahan Tahu</h2>
-        <p class="text-sm txt-secondary">Kelola kreasi resep olahan tahu lengkap dengan foto, video, atau link YouTube resmi.</p>
+        <h2 class="text-xl font-bold txt-primary">Daftar Resep</h2>
+        <p class="text-sm txt-secondary">Kelola kreasi resep olahan tahu &amp; ampas tahu lengkap dengan foto, video, atau link YouTube resmi.</p>
     </div>
     <button type="button" onclick="openCreateModal()" class="btn-primary">
         + Tambah Resep
@@ -267,7 +267,7 @@
                         @if (request('q'))
                             Tidak ada resep dengan kata kunci "<span class="font-semibold txt-secondary">{{ request('q') }}</span>"
                         @else
-                            Belum ada resep olahan tahu
+                            Belum ada resep
                         @endif
                     </td></tr>
                 @endforelse
@@ -289,7 +289,7 @@
         <div class="flex items-center justify-between px-6 py-4 text-white flex-shrink-0" style="background: var(--gradient-brand);">
             <div>
                 <p class="text-xs opacity-80">Form</p>
-                <h3 class="text-base font-bold">Tambah Resep Olahan Tahu</h3>
+                <h3 class="text-base font-bold">Tambah Resep</h3>
             </div>
             <button type="button" onclick="closeCreateModal()" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/20 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -596,7 +596,7 @@
         <div class="flex items-center justify-between px-6 py-4 text-white flex-shrink-0" style="background: var(--gradient-brand);">
             <div>
                 <p class="text-xs opacity-80">Form</p>
-                <h3 class="text-base font-bold">Edit Resep Olahan Tahu</h3>
+                <h3 class="text-base font-bold">Edit Resep</h3>
             </div>
             <button type="button" onclick="closeEditModal()" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/20 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>

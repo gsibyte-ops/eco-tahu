@@ -104,7 +104,7 @@
 
             <a href="{{ route('admin.resep.index') }}" class="admin-nav-item {{ request()->routeIs('admin.resep.*') ? 'is-active' : '' }}">
                 <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m-4-15v6a4 4 0 004 4 4 4 0 004-4V6m-4-3h.01M19 6v15"/></svg>
-                Resep Tahu
+                Resep
             </a>
 
             <a href="{{ route('admin.laporan.index') }}" class="admin-nav-item {{ request()->routeIs('admin.laporan.*') ? 'is-active' : '' }}">

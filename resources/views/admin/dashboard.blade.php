@@ -136,7 +136,7 @@
 
     <a href="{{ route('admin.resep.index') }}" class="glass-card p-4 hover:-translate-y-0.5 transition flex items-center justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-[11px] md:text-xs font-bold uppercase tracking-wider mb-1 inline-flex items-center gap-1.5" style="color: rgb(var(--info));"><x-icon name="utensils" class="w-3.5 h-3.5" /> Resep Tahu</p>
+            <p class="text-[11px] md:text-xs font-bold uppercase tracking-wider mb-1 inline-flex items-center gap-1.5" style="color: rgb(var(--info));"><x-icon name="utensils" class="w-3.5 h-3.5" /> Resep</p>
             <p class="text-xl font-extrabold tabular-nums" style="color: rgb(var(--text-primary));">
                 <span id="stat-resep-publish">{{ number_format($stats['resep_publish'] ?? 0) }}</span>
                 <span class="text-xs font-normal" style="color: rgb(var(--text-muted));">/ <span id="stat-total-resep">{{ number_format($stats['total_resep'] ?? 0) }}</span> tayang</span>

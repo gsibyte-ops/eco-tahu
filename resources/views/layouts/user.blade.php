@@ -347,6 +347,13 @@
 
         {{-- Footer --}}
         <div class="p-3 space-y-1" style="border-top: 1px solid rgb(var(--border-soft));">
+            <button type="button"
+                    @click="mobileMenu = false; window.openDownloadApkModal()"
+                    class="admin-nav-item w-full"
+                    style="background: rgb(var(--brand-soft) / 0.55); color: rgb(var(--brand-hover));">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67c-.19-.29-.55-.38-.84-.22-.3.16-.42.54-.26.85L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+                <span class="flex-1 text-left font-semibold">Unduh APK Android</span>
+            </button>
             @auth
                 @php $activeProfile = request()->routeIs('profile.*'); @endphp
                 <a href="{{ route('profile.edit') }}" class="admin-nav-item {{ $activeProfile ? 'is-active' : '' }}">
@@ -408,13 +415,27 @@
                 <p class="text-sm leading-relaxed mb-5 max-w-md" style="color: rgb(var(--text-secondary));">Produsen tahu organik pertama di Jember yang mengedepankan kualitas nutrisi dan kelestarian lingkungan hidup. Mendukung SDG 12: Responsible Consumption and Production.</p>
                 
                 {{-- INFO ONGKIR DI FOOTER --}}
-                <div class="p-3 rounded-xl mb-5" style="background: rgb(var(--info-soft) / 0.5); border: 1px solid rgb(var(--info) / 0.2);">
+                <div class="p-3 rounded-xl mb-4" style="background: rgb(var(--info-soft) / 0.5); border: 1px solid rgb(var(--info) / 0.2);">
                     <p class="text-xs font-bold mb-1" style="color: rgb(var(--info));">Informasi Ongkir</p>
                     <p class="text-[11px] leading-relaxed" style="color: rgb(var(--text-secondary));">
                         Jarak <b>0 - 2 km</b> dikenakan tarif tetap <b>Rp 5.000</b>.<br>
                         Jarak di atas 2 km dihitung <b>Rp 2.500/km</b>.
                     </p>
                 </div>
+
+                {{-- BADGE UNDUH APLIKASI ANDROID --}}
+                <button type="button"
+                        onclick="window.openDownloadApkModal()"
+                        class="group w-full sm:w-auto text-left rounded-xl px-3.5 py-2.5 inline-flex items-center gap-3 transition hover:-translate-y-0.5"
+                        style="background: rgb(var(--surface-hover)); border: 1px solid rgb(var(--border-soft));">
+                    <span class="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 brand-gradient">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67c-.19-.29-.55-.38-.84-.22-.3.16-.42.54-.26.85L6.4 9.48C3.3 11.25 1.28 14.44 1 18h22c-.28-3.56-2.3-6.75-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-[11px] font-medium" style="color: rgb(var(--text-muted));">Dapatkan Aplikasi Android</span>
+                        <span class="block text-xs font-extrabold transition group-hover:text-emerald-600" style="color: rgb(var(--text-primary));">Unduh EcoTahu APK {{ config('toko.mobile_app.version', 'v1.2.2') }} &rarr;</span>
+                    </span>
+                </button>
             </div>
             <div class="md:col-span-2">
                 <h4 class="text-xs font-bold uppercase tracking-widest mb-4" style="color: rgb(var(--text-muted));">Halaman</h4>
@@ -422,7 +443,7 @@
                     <li><a href="{{ route('home') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Beranda</a></li>
                     <li><a href="{{ route('user.produk.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Produk Tahu</a></li>
                     <li><a href="{{ route('user.limbah.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Produk Limbah</a></li>
-                    <li><a href="{{ route('user.resep.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Resep Tahu</a></li>
+                    <li><a href="{{ route('user.resep.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Resep</a></li>
                     <li><a href="{{ route('user.edukasi.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Edukasi</a></li>
                 </ul>
             </div>
@@ -434,6 +455,7 @@
                     <li><a href="{{ route('halaman.pengiriman') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Info Pengiriman</a></li>
                     <li><a href="{{ route('halaman.refund') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Kebijakan Refund</a></li>
                     <li><a href="{{ route('halaman.faq') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">FAQ</a></li>
+                    <li><button type="button" onclick="window.openDownloadApkModal()" class="inline-block text-left transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Unduh Aplikasi</button></li>
                 </ul>
             </div>
             <div class="md:col-span-3">
@@ -682,6 +704,11 @@
         </div>
     </div>
 </div>
+
+@php
+    $showApkMiniBar = request()->routeIs('home', 'user.produk.*', 'user.limbah.*', 'user.resep.*', 'user.edukasi.*');
+@endphp
+<x-download-apk-modal :show-android-bar="$showApkMiniBar" />
 
 @stack('scripts')
 
