@@ -169,7 +169,7 @@
                             <svg class="w-4 h-4 txt-muted" :class="kategoriOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
                         <div x-show="kategoriOpen" x-cloak
-                             class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
+                             class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
                             @forelse ($kategori as $k)
                                 <button type="button"
                                         data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
@@ -230,7 +230,7 @@
                             <svg class="w-4 h-4 txt-muted" :class="statusOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
                         <div x-show="statusOpen" x-cloak
-                             class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                             class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                             <button type="button" @click="selectStatus('aktif', 'Aktif')"
                                     class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">Aktif</button>
                             <button type="button" @click="selectStatus('nonaktif', 'Nonaktif')"
@@ -385,7 +385,7 @@
                             <svg class="w-4 h-4 txt-muted" :class="kategoriOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
                         <div x-show="kategoriOpen" x-cloak
-                             class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
+                             class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-60 overflow-y-auto">
                             @forelse ($kategori as $k)
                                 <button type="button"
                                         data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
@@ -446,7 +446,7 @@
                             <svg class="w-4 h-4 txt-muted" :class="statusOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
                         <div x-show="statusOpen" x-cloak
-                             class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                             class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                             <button type="button" @click="selectStatus('aktif', 'Aktif')"
                                     class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">Aktif</button>
                             <button type="button" @click="selectStatus('nonaktif', 'Nonaktif')"

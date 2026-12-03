@@ -151,7 +151,7 @@
                 </button>
 
                 <div x-show="kategoriOpen" x-cloak
-                     class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-64 overflow-y-auto">
+                     class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-64 overflow-y-auto">
                     @forelse ($kategori as $k)
                         <button type="button" data-value="{{ $k->id }}" data-label="{{ $k->nama_kategori }}"
                                 onclick="selectKategori(this)"
@@ -250,7 +250,7 @@
                 </button>
 
                 <div x-show="statusOpen" x-cloak
-                     class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                     class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                     <button type="button" data-value="aktif" data-label="Aktif" onclick="selectStatus(this)"
                             class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition
                                    {{ old('status', 'aktif') == 'aktif' ? 'bg-emerald-500/10 txt-brand font-semibold' : 'txt-primary' }}">
@@ -388,13 +388,13 @@
     function selectKategori(el) {
         document.getElementById('inputKategori').value = el.dataset.value;
         document.getElementById('kategoriLabel').textContent = el.dataset.label;
-        document.querySelector('[x-data]').__x.$data.kategoriOpen = false;
+        const _ax = document.querySelector('[x-data]'); if (_ax) { if (window.Alpine && typeof Alpine.$data === 'function') Alpine.$data(_ax).kategoriOpen = false; else if (_ax._x_dataStack && _ax._x_dataStack[0]) _ax._x_dataStack[0].kategoriOpen = false; else if (_ax.__x && _ax.__x.$data) _ax.__x.$data.kategoriOpen = false; }
     }
 
     function selectStatus(el) {
         document.getElementById('inputStatus').value = el.dataset.value;
         document.getElementById('statusLabel').textContent = el.dataset.label;
-        document.querySelector('[x-data]').__x.$data.statusOpen = false;
+        const _ax = document.querySelector('[x-data]'); if (_ax) { if (window.Alpine && typeof Alpine.$data === 'function') Alpine.$data(_ax).statusOpen = false; else if (_ax._x_dataStack && _ax._x_dataStack[0]) _ax._x_dataStack[0].statusOpen = false; else if (_ax.__x && _ax.__x.$data) _ax.__x.$data.statusOpen = false; }
     }
 </script>
 @endpush

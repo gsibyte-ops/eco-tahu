@@ -237,7 +237,7 @@
             </button>
 
             <div x-show="statusOpen" x-cloak
-                 class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                 class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                 <button type="button" data-value="draft" data-label="Draft"
                         onclick="selectStatusForm(this)"
                         class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition
@@ -318,7 +318,7 @@
 
         // FIX: pakai closest, bukan querySelector
         const c = el.closest('[x-data]');
-        if (c && c.__x) c.__x.$data.statusOpen = false;
+        const _ax = c; if (_ax) { if (window.Alpine && typeof Alpine.$data === 'function') Alpine.$data(_ax).statusOpen = false; else if (_ax._x_dataStack && _ax._x_dataStack[0]) _ax._x_dataStack[0].statusOpen = false; else if (_ax.__x && _ax.__x.$data) _ax.__x.$data.statusOpen = false; }
 
         // Toggle input jadwal
         const wrap = document.getElementById('scheduleWrap');

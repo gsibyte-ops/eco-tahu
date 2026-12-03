@@ -102,12 +102,24 @@ class Pesanan extends Model
     public static function courierStatusLabels(): array
     {
         return [
-            'menyiapkan'      => 'Admin sedang menyiapkan pesanan',
+            'menyiapkan'      => 'Admin sedang menyiapkan pesananmu',
             'menuju_lokasi'   => 'Kurir sedang dalam perjalanan menuju lokasimu',
-            'hampir_sampai'   => 'Kurir sudah dekat di sekitar lokasimu (±5 menit lagi)',
+            'hampir_sampai'   => 'Kurir sudah dekat di sekitar lokasimu',
             'sudah_di_lokasi' => 'Kurir sudah tiba di lokasi tujuan',
             'siap_diambil'    => 'Pesanan sudah siap diambil di lokasi EcoTahu',
         ];
+    }
+
+    public static function haversineKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadiusKm = 6371.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLng / 2) * sin($dLng / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(max(0.0, 1 - $a)));
+        return round($earthRadiusKm * $c, 3);
     }
 
     public static function defaultEtaMinutes(self $pesanan): int
@@ -116,13 +128,19 @@ class Pesanan extends Model
             return 15;
         }
         $km = (float) ($pesanan->jarak_km ?? 2);
-        return max(15, min(120, 15 + (int) ceil($km * 3)));
+        if ($km > 0 && $km < 1.0) {
+            return max(3, (int) ceil($km * 5));
+        }
+        return max(10, min(120, 10 + (int) ceil($km * 3)));
     }
 
     public function getStatusKurirLabelAttribute(): ?string
     {
         if (!$this->status_kurir) {
             return null;
+        }
+        if ($this->status_kurir === 'hampir_sampai' && $this->estimasi_menit) {
+            return "Kurir sudah dekat di sekitar lokasimu (±{$this->estimasi_menit} menit lagi)";
         }
         return self::courierStatusLabels()[$this->status_kurir] ?? ucfirst(str_replace('_', ' ', $this->status_kurir));
     }

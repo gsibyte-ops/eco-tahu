@@ -87,6 +87,11 @@ class PesananController extends Controller
 
     private function buildModalPayload(Pesanan $p): array
     {
+        $sisaJarakKm = null;
+        if ($p->lat_kurir !== null && $p->lng_kurir !== null && $p->lat_tujuan !== null && $p->lng_tujuan !== null) {
+            $sisaJarakKm = round(Pesanan::haversineKm($p->lat_kurir, $p->lng_kurir, $p->lat_tujuan, $p->lng_tujuan), 2);
+        }
+
         return [
             'id' => $p->id,
             'kode' => $p->kode_pesanan,
@@ -97,6 +102,7 @@ class PesananController extends Controller
             'subtotal' => (int) $p->subtotal,
             'ongkir' => (int) $p->ongkir,
             'jarak_km' => (float) $p->jarak_km,
+            'sisa_jarak_km' => $sisaJarakKm,
             'total_harga' => (int) $p->total_harga,
             'payment_method' => $p->payment_method,
             'payment_status' => $p->payment_status,
@@ -154,27 +160,38 @@ class PesananController extends Controller
             'order_status'   => 'required|in:pending,diproses,dikirim,selesai,dibatalkan',
             'estimasi_menit' => 'nullable|integer|min:1|max:1440',
             'status_kurir'   => 'nullable|in:menyiapkan,menuju_lokasi,hampir_sampai,sudah_di_lokasi,siap_diambil',
+            'lat_kurir'      => 'nullable|numeric|between:-90,90',
+            'lng_kurir'      => 'nullable|numeric|between:-180,180',
         ]);
 
+        $previousStatus = $pesanan->order_status;
+        $isEtaOnlyUpdate = $previousStatus === 'dikirim' && $request->order_status === 'dikirim';
         $data = ['order_status' => $request->order_status];
 
-        // Clear lokasi kurir jika tidak dikirim
         if ($request->order_status !== 'dikirim') {
             $data['lat_kurir'] = null;
             $data['lng_kurir'] = null;
             $data['lokasi_updated_at'] = null;
+        } elseif ($request->filled('lat_kurir') && $request->filled('lng_kurir')) {
+            $data['lat_kurir'] = (float) $request->lat_kurir;
+            $data['lng_kurir'] = (float) $request->lng_kurir;
+            $data['lokasi_updated_at'] = now();
         }
 
-        // Kelola ETA & Status Kurir saat status aktif (diproses / dikirim)
         if (in_array($request->order_status, ['diproses', 'dikirim'], true)) {
             $etaMenit = $request->filled('estimasi_menit')
                 ? (int) $request->estimasi_menit
                 : ($pesanan->estimasi_menit ?: Pesanan::defaultEtaMinutes($pesanan));
-            $courierStatus = $request->filled('status_kurir')
-                ? $request->status_kurir
-                : ($request->order_status === 'diproses'
-                    ? 'menyiapkan'
-                    : ($pesanan->delivery_type === 'pickup' ? 'siap_diambil' : 'menuju_lokasi'));
+
+            if ($request->filled('status_kurir')) {
+                $courierStatus = $request->status_kurir;
+            } elseif ($request->order_status === 'diproses') {
+                $courierStatus = 'menyiapkan';
+            } elseif ($isEtaOnlyUpdate && $pesanan->status_kurir) {
+                $courierStatus = $pesanan->status_kurir;
+            } else {
+                $courierStatus = $pesanan->delivery_type === 'pickup' ? 'siap_diambil' : 'menuju_lokasi';
+            }
 
             $etaAt = now()->addMinutes($etaMenit);
             $data['estimasi_menit'] = $etaMenit;
@@ -184,7 +201,6 @@ class PesananController extends Controller
             $data['status_kurir'] = null;
         }
 
-        // LOGIKA COD: Jika Selesai dan COD, otomatis lunas
         if ($request->order_status === 'selesai' && $pesanan->payment_method === 'COD' && $pesanan->payment_status === 'pending') {
             $data['payment_status'] = 'paid';
             if ($pesanan->pembayaran) {
@@ -202,18 +218,31 @@ class PesananController extends Controller
         $pesanan->update($data);
         $pesanan->refresh();
 
-        // KIRIM PUSH/IN-APP NOTIFIKASI KE USER
-        if (in_array($request->order_status, ['diproses', 'dikirim'], true)) {
-            $kurirLabel = $pesanan->status_kurir_label ?: ('Pesanan ' . ucfirst($request->order_status));
-            $etaClock = $pesanan->estimasi_tiba
-                ? $pesanan->estimasi_tiba->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
-                : null;
-            $etaInfo = $pesanan->estimasi_menit
-                ? ($etaClock ? " · Estimasi tiba ±{$pesanan->estimasi_menit} menit (sekitar {$etaClock})" : " · Estimasi tiba ±{$pesanan->estimasi_menit} menit")
-                : '';
-            $notifMsg = "Pesanan #{$pesanan->kode_pesanan}: {$kurirLabel}{$etaInfo}.";
+        $etaClock = $pesanan->estimasi_tiba
+            ? $pesanan->estimasi_tiba->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
+            : null;
+        $etaText = $pesanan->estimasi_menit
+            ? ($etaClock ? "±{$pesanan->estimasi_menit} menit (sekitar {$etaClock})" : "±{$pesanan->estimasi_menit} menit")
+            : null;
+
+        if ($request->order_status === 'diproses') {
+            $notifMsg = "Pesanan #{$pesanan->kode_pesanan} sudah dikonfirmasi! Admin sedang menyiapkan tahu segarmu ya.";
+        } elseif ($request->order_status === 'dikirim') {
+            if ($pesanan->delivery_type === 'pickup') {
+                $notifMsg = "Pesanan #{$pesanan->kode_pesanan} sudah siap diambil di lokasi EcoTahu ya!";
+            } elseif ($isEtaOnlyUpdate) {
+                $notifMsg = $etaText
+                    ? "Update pesanan #{$pesanan->kode_pesanan}: estimasi tiba disesuaikan menjadi {$etaText}. Mohon ditunggu ya!"
+                    : "Update pesanan #{$pesanan->kode_pesanan}: info pengantaran telah diperbarui.";
+            } else {
+                $notifMsg = $etaText
+                    ? "Pesanan #{$pesanan->kode_pesanan} sudah di jalan menuju lokasimu! Estimasi tiba {$etaText}."
+                    : "Pesanan #{$pesanan->kode_pesanan} sudah di jalan menuju lokasimu!";
+            }
+        } elseif ($request->order_status === 'selesai') {
+            $notifMsg = "Pesanan #{$pesanan->kode_pesanan} telah selesai! Terima kasih sudah berbelanja di EcoTahu, semoga sehat selalu.";
         } else {
-            $notifMsg = "Status pesanan #{$pesanan->kode_pesanan} kamu berubah menjadi: " . ucfirst($request->order_status);
+            $notifMsg = "Status pesanan #{$pesanan->kode_pesanan} kamu berubah menjadi: " . ucfirst($request->order_status) . '.';
         }
 
         $pesanan->user->notify(new UpdatePesanan(
@@ -221,7 +250,10 @@ class PesananController extends Controller
             route('user.pesanan.show', $pesanan->kode_pesanan)
         ));
 
-        // Logika Refund otomatis jika dibatalkan (Transfer)
+        if ($request->order_status === 'dikirim' && $pesanan->lat_kurir !== null && $pesanan->lng_kurir !== null) {
+            $this->applyCourierGeofencing($pesanan, (float) $pesanan->lat_kurir, (float) $pesanan->lng_kurir);
+        }
+
         $refundBaru = null;
         if ($request->order_status === 'dibatalkan'
             && $pesanan->payment_method === 'Transfer'
@@ -239,6 +271,14 @@ class PesananController extends Controller
         if ($refundBaru) {
             return redirect()->route('admin.refund.show', $refundBaru->id)
                 ->with('success', 'Pesanan Transfer dibatalkan. Silakan proses refund di halaman ini.');
+        }
+
+        if ($request->order_status === 'dikirim' && $pesanan->delivery_type === 'delivery') {
+            $msg = $isEtaOnlyUpdate
+                ? 'Estimasi tiba berhasil diperbarui dan notifikasi telah dikirim!'
+                : 'Pesanan mulai diantar! Live tracking GPS kurir langsung aktif.';
+            return redirect()->route('admin.pesanan.index', ['detail' => $pesanan->id])
+                ->with('success', $msg);
         }
 
         return redirect()->back()->with('success', 'Status pesanan berhasil diperbarui!');
@@ -322,20 +362,75 @@ class PesananController extends Controller
             'status_kurir'   => 'menyiapkan',
         ]);
 
-        $etaClock = $etaAt->timezone('Asia/Jakarta')->format('H:i');
-
-        // KIRIM PUSH/IN-APP NOTIFIKASI KE USER
         $pesanan->user->notify(new UpdatePesanan(
-            "Pembayaran pesanan #{$pesanan->kode_pesanan} terverifikasi! Admin sedang menyiapkan pesanan. Estimasi tiba ±{$etaMenit} menit (sekitar {$etaClock} WIB).",
+            "Pembayaran pesanan #{$pesanan->kode_pesanan} sudah kami terima! Admin sedang menyiapkan tahu segarmu ya.",
             route('user.pesanan.show', $pesanan->kode_pesanan)
         ));
 
         return redirect()->back()->with('success', 'Pembayaran berhasil diverifikasi dan pesanan sedang diproses!');
     }
 
-    // ============================================================
-    // TRACK KURIR
-    // ============================================================
+    // Tracking GPS kurir & geofencing otomatis
+
+    private function applyCourierGeofencing(Pesanan $pesanan, float $lat, float $lng): array
+    {
+        $sisaJarakKm = null;
+        $event = null;
+
+        if ($pesanan->delivery_type === 'delivery' && $pesanan->lat_tujuan !== null && $pesanan->lng_tujuan !== null) {
+            $sisaJarakKm = Pesanan::haversineKm($lat, $lng, (float) $pesanan->lat_tujuan, (float) $pesanan->lng_tujuan);
+            $liveEtaMenit = max(1, (int) ceil($sisaJarakKm * 3));
+            $jarakAwalKm = (float) ($pesanan->jarak_km ?? 0);
+
+            if ($sisaJarakKm <= 0.10) {
+                $wasArrived = $pesanan->status_kurir === 'sudah_di_lokasi';
+                $pesanan->update([
+                    'status_kurir'   => 'sudah_di_lokasi',
+                    'estimasi_menit' => 1,
+                    'estimasi_tiba'  => now()->addMinute(),
+                ]);
+                if (!$wasArrived) {
+                    $event = 'sudah_di_lokasi';
+                    $pesanan->user->notify(new UpdatePesanan(
+                        "Kurir EcoTahu sudah tiba di lokasi tujuan untuk pesanan #{$pesanan->kode_pesanan}! Silakan temui kurir untuk menerima pesananmu ya.",
+                        route('user.pesanan.show', $pesanan->kode_pesanan)
+                    ));
+                }
+            } elseif ($jarakAwalKm >= 1.0 && $sisaJarakKm <= 0.50) {
+                $wasNearby = in_array($pesanan->status_kurir, ['hampir_sampai', 'sudah_di_lokasi'], true);
+                $pesanan->update([
+                    'status_kurir'   => 'hampir_sampai',
+                    'estimasi_menit' => $liveEtaMenit,
+                    'estimasi_tiba'  => now()->addMinutes($liveEtaMenit),
+                ]);
+                if (!$wasNearby) {
+                    $event = 'hampir_sampai';
+                    $pesanan->user->notify(new UpdatePesanan(
+                        "Siap-siap ya! Kurir pesanan #{$pesanan->kode_pesanan} sudah dekat di sekitar lokasimu (±{$liveEtaMenit} menit lagi).",
+                        route('user.pesanan.show', $pesanan->kode_pesanan)
+                    ));
+                }
+            } else {
+                $pesanan->update([
+                    'estimasi_menit' => $liveEtaMenit,
+                    'estimasi_tiba'  => now()->addMinutes($liveEtaMenit),
+                ]);
+            }
+
+            $pesanan->refresh();
+        }
+
+        return [
+            'sisa_jarak_km' => $sisaJarakKm !== null ? round($sisaJarakKm, 2) : null,
+            'status_kurir' => $pesanan->status_kurir,
+            'status_kurir_label' => $pesanan->status_kurir_label,
+            'estimasi_menit' => $pesanan->estimasi_menit,
+            'estimasi_tiba_wib' => $pesanan->estimasi_tiba
+                ? $pesanan->estimasi_tiba->timezone('Asia/Jakarta')->format('H:i') . ' WIB'
+                : null,
+            'geofence_event' => $event,
+        ];
+    }
 
     public function startTracking(Request $request, Pesanan $pesanan)
     {
@@ -349,12 +444,18 @@ class PesananController extends Controller
         }
 
         $pesanan->update([
-            'lat_kurir' => $request->lat,
-            'lng_kurir' => $request->lng,
+            'lat_kurir' => (float) $request->lat,
+            'lng_kurir' => (float) $request->lng,
             'lokasi_updated_at' => now(),
         ]);
 
-        return response()->json(['success' => true, 'message' => 'Tracking dimulai.', 'updated_at' => $pesanan->lokasi_updated_at->toIso8601String()]);
+        $geo = $this->applyCourierGeofencing($pesanan, (float) $request->lat, (float) $request->lng);
+
+        return response()->json(array_merge([
+            'success' => true,
+            'message' => 'Tracking dimulai.',
+            'updated_at' => $pesanan->lokasi_updated_at->toIso8601String(),
+        ], $geo));
     }
 
     public function updateLokasi(Request $request, Pesanan $pesanan)
@@ -369,12 +470,17 @@ class PesananController extends Controller
         }
 
         $pesanan->update([
-            'lat_kurir' => $request->lat,
-            'lng_kurir' => $request->lng,
+            'lat_kurir' => (float) $request->lat,
+            'lng_kurir' => (float) $request->lng,
             'lokasi_updated_at' => now(),
         ]);
 
-        return response()->json(['success' => true, 'updated_at' => $pesanan->lokasi_updated_at->toIso8601String()]);
+        $geo = $this->applyCourierGeofencing($pesanan, (float) $request->lat, (float) $request->lng);
+
+        return response()->json(array_merge([
+            'success' => true,
+            'updated_at' => $pesanan->lokasi_updated_at->toIso8601String(),
+        ], $geo));
     }
 
     public function stopTracking(Pesanan $pesanan)

@@ -143,7 +143,7 @@
                         <svg class="w-4 h-4 txt-muted" :class="tipeOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     </button>
                     <div x-show="tipeOpen" x-cloak
-                         class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                         class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                         <button type="button" @click="selectTipe('produk_tahu', 'Produk Tahu')"
                                 class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">Produk Tahu</button>
                         <button type="button" @click="selectTipe('limbah', 'Produk Limbah')"
@@ -221,7 +221,7 @@
                         <svg class="w-4 h-4 txt-muted" :class="tipeOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     </button>
                     <div x-show="tipeOpen" x-cloak
-                         class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                         class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                         <button type="button" @click="selectTipe('produk_tahu', 'Produk Tahu')"
                                 class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition txt-primary">Produk Tahu</button>
                         <button type="button" @click="selectTipe('limbah', 'Produk Limbah')"

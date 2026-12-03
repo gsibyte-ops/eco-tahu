@@ -92,9 +92,9 @@
                     </span>
                     <svg class="w-4 h-4 flex-shrink-0" style="color: rgb(var(--text-muted));" :class="statusOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                 </button>
-                <div x-show="statusOpen" x-cloak class="absolute left-0 right-0 z-50 mt-2 rounded-xl overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border)); box-shadow: var(--shadow-lg);">
+                <div x-show="statusOpen" x-cloak class="absolute top-full left-0 right-0 z-50 mt-2 rounded-xl overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border)); box-shadow: var(--shadow-lg);">
                     @foreach (['' => 'Semua Status', 'pending' => 'Pending', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'] as $val => $label)
-                        <button type="button" data-value="{{ $val }}" data-label="{{ $label }}" onclick="selectStatusFilter(this)" class="w-full text-left px-4 py-2.5 text-sm transition hover:bg-emerald-500/10" style="{{ request('status') == $val ? 'color: rgb(var(--brand)); font-weight: 600;' : 'color: rgb(var(--text-secondary));' }}">
+                        <button type="button" data-value="{{ $val }}" data-label="{{ $label }}" @click="statusOpen = false" onclick="selectStatusFilter(this)" class="w-full text-left px-4 py-2.5 text-sm transition hover:bg-emerald-500/10" style="{{ request('status') == $val ? 'color: rgb(var(--brand)); font-weight: 600;' : 'color: rgb(var(--text-secondary));' }}">
                             {{ $label }}
                         </button>
                     @endforeach
@@ -408,9 +408,9 @@
                                     <span id="mInputStatusLabel">Pending</span>
                                     <svg class="w-4 h-4 flex-shrink-0" style="color: rgb(var(--text-muted));" :class="modalStatusOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
-                                <div x-show="modalStatusOpen" x-cloak class="absolute left-0 right-0 z-30 mt-2 rounded-lg overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border)); box-shadow: var(--shadow-lg);">
+                                <div x-show="modalStatusOpen" x-cloak class="absolute top-full left-0 right-0 z-30 mt-2 rounded-lg overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border)); box-shadow: var(--shadow-lg);">
                                     @foreach (['pending' => 'Pending', 'diproses' => 'Diproses', 'selesai' => 'Selesai', 'ditolak' => 'Ditolak'] as $val => $label)
-                                        <button type="button" data-value="{{ $val }}" data-label="{{ $label }}" onclick="selectModalStatus(this)"
+                                        <button type="button" data-value="{{ $val }}" data-label="{{ $label }}" @click="modalStatusOpen = false" onclick="selectModalStatus(this)"
                                                 class="status-option-modal w-full text-left px-4 py-2.5 text-sm transition hover:bg-emerald-500/10"
                                                 style="color: rgb(var(--text-secondary));">
                                             {{ $label }}
@@ -498,11 +498,22 @@
         setTimeout(() => { toast.classList.add('translate-x-full', 'opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
     }
 
+    function closeAlpineProp(el, prop) {
+        const c = el?.closest('[x-data]');
+        if (!c) return;
+        if (window.Alpine && typeof Alpine.$data === 'function') {
+            Alpine.$data(c)[prop] = false;
+        } else if (c._x_dataStack && c._x_dataStack[0]) {
+            c._x_dataStack[0][prop] = false;
+        } else if (c.__x && c.__x.$data) {
+            c.__x.$data[prop] = false;
+        }
+    }
+
     function selectStatusFilter(el) {
         document.getElementById('inputStatus').value = el.dataset.value;
         document.getElementById('statusLabel').textContent = el.dataset.label;
-        const c = el.closest('[x-data]');
-        if (c && c.__x) c.__x.$data.statusOpen = false;
+        closeAlpineProp(el, 'statusOpen');
     }
 
     function selectModalStatus(el) {
@@ -512,8 +523,7 @@
             btn.style.background = ''; btn.style.color = 'rgb(var(--text-secondary))'; btn.style.fontWeight = '';
         });
         el.style.background = 'rgb(var(--brand) / 0.1)'; el.style.color = 'rgb(var(--brand))'; el.style.fontWeight = '600';
-        const c = el.closest('[x-data]');
-        if (c && c.__x) c.__x.$data.modalStatusOpen = false;
+        closeAlpineProp(el, 'modalStatusOpen');
     }
 
     let dariPicker, sampaiPicker;

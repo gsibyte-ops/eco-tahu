@@ -61,7 +61,7 @@
             </button>
 
             <div x-show="tipeOpen" x-cloak
-                 class="absolute left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
+                 class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg overflow-hidden">
                 <button type="button" data-value="produk_tahu" data-label="Produk Tahu"
                         onclick="selectTipe(this)"
                         class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 transition
@@ -107,7 +107,7 @@
     function selectTipe(el) {
         document.getElementById('inputTipe').value = el.dataset.value;
         document.getElementById('tipeLabel').textContent = el.dataset.label;
-        document.querySelector('[x-data]').__x.$data.tipeOpen = false;
+        const _ax = document.querySelector('[x-data]'); if (_ax) { if (window.Alpine && typeof Alpine.$data === 'function') Alpine.$data(_ax).tipeOpen = false; else if (_ax._x_dataStack && _ax._x_dataStack[0]) _ax._x_dataStack[0].tipeOpen = false; else if (_ax.__x && _ax.__x.$data) _ax.__x.$data.tipeOpen = false; }
     }
 </script>
 @endpush
