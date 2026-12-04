@@ -834,14 +834,14 @@
         }
     }
 
-    function setEtaInput(inputId, mins, previewId, presetSelector) {
+    function setEtaInput(inputId, mins, previewId, presetSelector, summaryId = null) {
         const input = document.getElementById(inputId);
         if (!input) return;
         input.value = mins;
-        syncModalEtaPreview(inputId, previewId, presetSelector);
+        syncModalEtaPreview(inputId, previewId, presetSelector, summaryId);
     }
 
-    function syncModalEtaPreview(inputId, previewId, presetSelector) {
+    function syncModalEtaPreview(inputId, previewId, presetSelector, summaryId = null) {
         const input = document.getElementById(inputId);
         const previewEl = document.getElementById(previewId);
         if (!input || !previewEl) return;
@@ -856,6 +856,10 @@
                 timeZone: 'Asia/Jakarta',
             });
             previewEl.textContent = `Sekitar ${clock} WIB`;
+            if (summaryId) {
+                const sumEl = document.getElementById(summaryId);
+                if (sumEl) sumEl.textContent = `±${m} mnt (sekitar ${clock} WIB)`;
+            }
         }
 
         document.querySelectorAll(presetSelector).forEach(btn => {
@@ -957,32 +961,37 @@
         else if (data.order_status === 'diproses') {
             if (data.delivery_type === 'delivery') {
                 const defaultEta = data.estimasi_menit || 15;
-                const jarakHint = Number(data.jarak_km) > 0
-                    ? `Otomatis dari jarak ${data.jarak_km} km. Saat klik antar, GPS live langsung aktif.`
-                    : 'Saat klik antar, GPS live langsung aktif & notifikasi terkirim ke pelanggan.';
+                const jarakLabel = Number(data.jarak_km) > 0 ? ` · Jarak ${data.jarak_km} km` : '';
                 html = `
-                <form id="mKirimForm" action="${data.route_update_status}" method="POST" class="space-y-3" onsubmit="return submitKirimPesanan(event, this)">
+                <form id="mKirimForm" action="${data.route_update_status}" method="POST" class="space-y-2.5" onsubmit="return submitKirimPesanan(event, this)">
                     <input type="hidden" name="_token" value="${csrf}">
                     <input type="hidden" name="_method" value="PATCH">
                     <input type="hidden" name="order_status" value="dikirim">
                     <input type="hidden" name="lat_kurir" value="">
                     <input type="hidden" name="lng_kurir" value="">
-                    <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label for="mKirimEtaMenit" class="text-xs font-semibold" style="color: rgb(var(--text-muted));">Estimasi Tiba (menit)</label>
-                            <span id="mKirimEtaClock" class="text-[11px] font-semibold tabular-nums" style="color: rgb(var(--brand-strong));">Sekitar -</span>
-                        </div>
-                        <input type="number" id="mKirimEtaMenit" name="estimasi_menit" value="${defaultEta}" min="1" max="1440"
-                               oninput="syncModalEtaPreview('mKirimEtaMenit', 'mKirimEtaClock', '#mKirimForm .k-eta-preset')"
-                               class="glass-input w-full px-3 py-2 text-sm tabular-nums" style="color: rgb(var(--text-primary));">
-                        <div class="flex flex-wrap gap-1.5 mt-2">
-                            ${[15, 30, 45, 60].map(m => `<button type="button" data-eta-preset="${m}" onclick="setEtaInput('mKirimEtaMenit', ${m}, 'mKirimEtaClock', '#mKirimForm .k-eta-preset')" class="k-eta-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition" style="border-color: rgb(var(--border-soft)); color: rgb(var(--text-secondary));">${m} mnt</button>`).join('')}
-                        </div>
-                        <p class="text-[11px] mt-1.5 leading-relaxed" style="color: rgb(var(--text-muted));">${jarakHint}</p>
+                    <div class="px-3 py-2 rounded-lg text-xs flex flex-wrap items-center justify-between gap-1" style="background: rgb(var(--brand-soft) / 0.55); border: 1px solid rgb(var(--brand) / 0.22); color: rgb(var(--text-primary));">
+                        <span><strong style="color: rgb(var(--brand-strong));">Estimasi otomatis:</strong> <span id="mKirimEtaSummary" class="font-semibold tabular-nums">±${defaultEta} mnt</span>${jarakLabel}</span>
                     </div>
                     <button type="submit" class="w-full py-2.5 rounded-lg text-sm font-bold text-white transition hover:opacity-90" style="background: rgb(var(--info));">
                         Kirim Pesanan (Mulai Antar)
                     </button>
+                    <details class="pt-0.5">
+                        <summary class="cursor-pointer text-[11px] font-semibold select-none list-none" style="color: rgb(var(--text-muted));">
+                            &#9656; Ubah Estimasi Manual (Opsional)
+                        </summary>
+                        <div class="mt-2 pt-2 space-y-2" style="border-top: 1px dashed rgb(var(--border-soft));">
+                            <div class="flex items-center justify-between">
+                                <label for="mKirimEtaMenit" class="text-xs font-semibold" style="color: rgb(var(--text-muted));">Perkiraan Tiba (menit)</label>
+                                <span id="mKirimEtaClock" class="text-[11px] font-semibold tabular-nums" style="color: rgb(var(--brand-strong));">Sekitar -</span>
+                            </div>
+                            <input type="number" id="mKirimEtaMenit" name="estimasi_menit" value="${defaultEta}" min="1" max="1440"
+                                   oninput="syncModalEtaPreview('mKirimEtaMenit', 'mKirimEtaClock', '#mKirimForm .k-eta-preset', 'mKirimEtaSummary')"
+                                   class="glass-input w-full px-3 py-2 text-sm tabular-nums" style="color: rgb(var(--text-primary));">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${[15, 30, 45, 60].map(m => `<button type="button" data-eta-preset="${m}" onclick="setEtaInput('mKirimEtaMenit', ${m}, 'mKirimEtaClock', '#mKirimForm .k-eta-preset', 'mKirimEtaSummary')" class="k-eta-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition" style="border-color: rgb(var(--border-soft)); color: rgb(var(--text-secondary));">${m} mnt</button>`).join('')}
+                            </div>
+                        </div>
+                    </details>
                 </form>`;
             } else {
                 html = `
@@ -1019,7 +1028,7 @@
         container.innerHTML = html;
 
         if (data.order_status === 'diproses' && data.delivery_type === 'delivery') {
-            syncModalEtaPreview('mKirimEtaMenit', 'mKirimEtaClock', '#mKirimForm .k-eta-preset');
+            syncModalEtaPreview('mKirimEtaMenit', 'mKirimEtaClock', '#mKirimForm .k-eta-preset', 'mKirimEtaSummary');
         }
 
         if (data.order_status === 'dibatalkan' && data.alasan_batal) {
