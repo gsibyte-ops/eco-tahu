@@ -5,8 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AdminDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CartController;
-use App\Http\Controllers\Api\ProdukTahuController;
-use App\Http\Controllers\Api\LimbahController;
+use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\EdukasiController;
 use App\Http\Controllers\Api\PesananController;
 use App\Http\Controllers\Api\NotificationController;
@@ -32,13 +31,15 @@ Route::middleware('throttle:5,1')->group(function () {
 Route::get('/toko', [TokoController::class, 'info']);
 Route::post('/toko/hitung-ongkir', [TokoController::class, 'hitungOngkir']);
 
-// Katalog Produk Tahu (Public)
-Route::get('/produk-tahu', [ProdukTahuController::class, 'index']);
-Route::get('/produk-tahu/{id}', [ProdukTahuController::class, 'show']);
+// Katalog Produk Terpadu (Public — mendukung ?jenis=tahu|limbah)
+Route::get('/produk', [ProdukController::class, 'index']);
+Route::get('/produk/{id}', [ProdukController::class, 'show']);
 
-// Katalog Produk Limbah (Public)
-Route::get('/limbah', [LimbahController::class, 'index']);
-Route::get('/limbah/{id}', [LimbahController::class, 'show']);
+// Alias kompatibilitas untuk klien versi lama
+Route::get('/produk-tahu', [ProdukController::class, 'tahuIndex']);
+Route::get('/produk-tahu/{id}', [ProdukController::class, 'show']);
+Route::get('/limbah', [ProdukController::class, 'limbahIndex']);
+Route::get('/limbah/{id}', [ProdukController::class, 'show']);
 
 // Artikel Edukasi (Public)
 Route::get('/edukasi', [EdukasiController::class, 'index']);
@@ -85,6 +86,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/pesanan/{id}/upload-bukti', [PesananController::class, 'uploadBukti'])
         ->middleware('no-admin-customer-action');
     Route::get('/pesanan/{id}/tracking', [PesananController::class, 'tracking']);
+    Route::get('/pesanan/{id}/invoice', [PesananController::class, 'invoice']);
 
     // Notifikasi
     Route::get('/notifications', [NotificationController::class, 'index']);
@@ -108,10 +110,16 @@ Route::middleware('auth:sanctum')->group(function () {
         // Admin Overview (Read-Only untuk Mobile)
         Route::get('/admin/overview', [AdminDashboardController::class, 'overview']);
 
-        // Admin CRUD Produk Tahu
-        Route::post('/produk-tahu', [ProdukTahuController::class, 'store']);
-        Route::put('/produk-tahu/{id}', [ProdukTahuController::class, 'update']);
-        Route::patch('/produk-tahu/{id}', [ProdukTahuController::class, 'update']);
-        Route::delete('/produk-tahu/{id}', [ProdukTahuController::class, 'destroy']);
+        // Admin CRUD Produk Terpadu (tahu & limbah)
+        Route::post('/produk', [ProdukController::class, 'store']);
+        Route::put('/produk/{id}', [ProdukController::class, 'update']);
+        Route::patch('/produk/{id}', [ProdukController::class, 'update']);
+        Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
+
+        // Alias kompatibilitas Admin CRUD Produk Tahu
+        Route::post('/produk-tahu', [ProdukController::class, 'store']);
+        Route::put('/produk-tahu/{id}', [ProdukController::class, 'update']);
+        Route::patch('/produk-tahu/{id}', [ProdukController::class, 'update']);
+        Route::delete('/produk-tahu/{id}', [ProdukController::class, 'destroy']);
     });
 });

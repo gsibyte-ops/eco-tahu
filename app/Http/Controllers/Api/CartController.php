@@ -33,15 +33,21 @@ class CartController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'item_type' => 'required|in:tahu,produk,limbah',
-            'item_id'   => 'required|integer|min:1',
+            'produk_id' => 'nullable|integer|min:1',
+            'item_id'   => 'nullable|integer|min:1',
+            'item_type' => 'nullable|in:tahu,produk,limbah',
             'qty'       => 'nullable|integer|min:1',
         ]);
 
+        $produkId = (int) ($validated['produk_id'] ?? $validated['item_id'] ?? 0);
+        if ($produkId <= 0) {
+            return response()->json(['success' => false, 'message' => 'ID produk wajib diisi.'], 422);
+        }
+
         $res = CartStore::addItem(
             $request->user(),
-            $validated['item_type'],
-            (int) $validated['item_id'],
+            $validated['item_type'] ?? 'produk',
+            $produkId,
             (int) ($validated['qty'] ?? 1)
         );
 
@@ -51,15 +57,21 @@ class CartController extends Controller
     public function update(Request $request)
     {
         $validated = $request->validate([
-            'item_type' => 'required|in:tahu,produk,limbah',
-            'item_id'   => 'required|integer|min:1',
+            'produk_id' => 'nullable|integer|min:1',
+            'item_id'   => 'nullable|integer|min:1',
+            'item_type' => 'nullable|in:tahu,produk,limbah',
             'qty'       => 'required|integer|min:1',
         ]);
 
+        $produkId = (int) ($validated['produk_id'] ?? $validated['item_id'] ?? 0);
+        if ($produkId <= 0) {
+            return response()->json(['success' => false, 'message' => 'ID produk wajib diisi.'], 422);
+        }
+
         $res = CartStore::updateQty(
             $request->user(),
-            $validated['item_type'],
-            (int) $validated['item_id'],
+            $validated['item_type'] ?? 'produk',
+            $produkId,
             (int) $validated['qty']
         );
 
@@ -69,14 +81,20 @@ class CartController extends Controller
     public function removeItem(Request $request)
     {
         $validated = $request->validate([
-            'item_type' => 'required|in:tahu,produk,limbah',
-            'item_id'   => 'required|integer|min:1',
+            'produk_id' => 'nullable|integer|min:1',
+            'item_id'   => 'nullable|integer|min:1',
+            'item_type' => 'nullable|in:tahu,produk,limbah',
         ]);
+
+        $produkId = (int) ($validated['produk_id'] ?? $validated['item_id'] ?? 0);
+        if ($produkId <= 0) {
+            return response()->json(['success' => false, 'message' => 'ID produk wajib diisi.'], 422);
+        }
 
         $res = CartStore::removeItem(
             $request->user(),
-            $validated['item_type'],
-            (int) $validated['item_id']
+            $validated['item_type'] ?? 'produk',
+            $produkId
         );
 
         return response()->json($res, $res['status']);

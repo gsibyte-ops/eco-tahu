@@ -187,7 +187,7 @@
                                 <div class="space-y-1 max-w-[280px]">
                                     @foreach ($p->detail->take(2) as $d)
                                         <div class="flex items-center gap-1.5 text-sm">
-                                            <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                            <x-icon :name="($d->jenis_produk ?? 'tahu') === 'tahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
                                             <span class="truncate" style="color: rgb(var(--text-secondary));">{{ $d->nama_item }}</span>
                                             <span class="text-xs flex-shrink-0" style="color: rgb(var(--text-muted));">×{{ $d->jumlah }}</span>
                                         </div>
@@ -201,7 +201,12 @@
                             @endif
                         </td>
                         <td class="px-5 py-4 text-sm whitespace-nowrap" style="color: rgb(var(--text-secondary));">{{ $p->tanggal_order->format('d M Y') }}</td>
-                        <td class="px-5 py-4 text-sm font-semibold whitespace-nowrap" style="color: rgb(var(--text-primary));">Rp {{ number_format($p->total_harga, 0, ',', '.') }}</td>
+                        <td class="px-5 py-4 text-sm font-semibold whitespace-nowrap tabular-nums" style="color: rgb(var(--text-primary));">
+                            Rp {{ number_format($p->total_harga, 0, ',', '.') }}
+                            @if (($p->kode_unik ?? 0) > 0)
+                                <span class="block text-[10px] font-bold" style="color: rgb(var(--info));">Kode Unik +{{ $p->kode_unik }}</span>
+                            @endif
+                        </td>
                         <td class="px-5 py-4">
                             @if ($p->payment_method === 'COD')
                                 <span class="px-2.5 py-1 rounded-lg text-xs font-bold" style="background: rgb(var(--info-soft)); color: rgb(var(--info));">COD</span>
@@ -323,13 +328,21 @@
                                 <td colspan="2" class="px-3 py-2 text-right text-xs" style="color: rgb(var(--text-muted));">Subtotal</td>
                                 <td class="px-3 py-2 text-right font-medium" style="color: rgb(var(--text-primary));" id="mSubtotal"></td>
                             </tr>
+                            <tr id="mDiskonRow" class="hidden">
+                                <td colspan="2" class="px-3 py-2 text-right text-xs font-medium" style="color: rgb(var(--brand));">Diskon Promo</td>
+                                <td class="px-3 py-2 text-right font-semibold" style="color: rgb(var(--brand));" id="mDiskon"></td>
+                            </tr>
                             <tr>
                                 <td colspan="2" class="px-3 py-2 text-right text-xs" style="color: rgb(var(--text-muted));">Ongkir <span id="mJarak"></span></td>
                                 <td class="px-3 py-2 text-right font-medium" style="color: rgb(var(--text-primary));" id="mOngkir"></td>
                             </tr>
+                            <tr id="mKodeUnikRow" class="hidden">
+                                <td colspan="2" class="px-3 py-2 text-right text-xs font-semibold" style="color: rgb(var(--info));">Kode Unik Verifikasi (Flip)</td>
+                                <td class="px-3 py-2 text-right font-bold tabular-nums" style="color: rgb(var(--info));" id="mKodeUnik"></td>
+                            </tr>
                             <tr style="border-top: 2px solid rgb(var(--border)); background: rgb(var(--brand-soft) / 0.5);">
-                                <td colspan="2" class="px-3 py-2 text-right font-bold" style="color: rgb(var(--text-primary));">Total</td>
-                                <td class="px-3 py-2 text-right font-bold" style="color: rgb(var(--brand-strong));" id="mTotal"></td>
+                                <td colspan="2" class="px-3 py-2 text-right font-bold" style="color: rgb(var(--text-primary));">Total Bayar</td>
+                                <td class="px-3 py-2 text-right font-bold tabular-nums" style="color: rgb(var(--brand-strong));" id="mTotal"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -359,6 +372,18 @@
                             <p class="text-xs mb-0.5" style="color: rgb(var(--text-muted));">Nomor VA</p>
                             <p class="font-semibold font-mono text-xs break-all" style="color: rgb(var(--text-primary));" id="mVaNumber"></p>
                         </div>
+                    </div>
+                    <div id="mFlipBox" class="hidden col-span-2 rounded-xl p-2.5 text-xs" style="background: rgb(var(--info-soft)); border: 1px solid rgb(var(--info) / 0.35); color: rgb(var(--info));">
+                        <p class="font-bold uppercase text-[10px] tracking-wider mb-0.5">Verifikasi Mutasi Bank (Kode Unik)</p>
+                        <p>Cocokkan uang masuk persis sebesar <strong class="text-sm tabular-nums" id="mFlipTotal"></strong> <span id="mFlipDetail"></span>.</p>
+                    </div>
+                    <div class="col-span-2 flex flex-wrap gap-2 pt-2" style="border-top: 1px dashed rgb(var(--border-soft));">
+                        <a id="mInvoiceLink" href="#" target="_blank" class="flex-1 text-center py-2 px-3 rounded-lg text-xs font-bold transition hover:opacity-90" style="background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));">
+                            Lihat Invoice
+                        </a>
+                        <a id="mInvoicePdfLink" href="#" class="flex-1 text-center py-2 px-3 rounded-lg text-xs font-bold transition hover:opacity-90" style="background: rgb(var(--info-soft)); color: rgb(var(--info));">
+                            Unduh PDF
+                        </a>
                     </div>
                 </div>
                 <div id="mBuktiWrapper" class="mt-2 hidden">
@@ -715,9 +740,30 @@
         });
 
         document.getElementById('mSubtotal').textContent = formatRupiah(data.subtotal);
+        const diskonRow = document.getElementById('mDiskonRow');
+        if (data.diskon && data.diskon > 0) {
+            document.getElementById('mDiskon').textContent = '-' + formatRupiah(data.diskon);
+            diskonRow.classList.remove('hidden');
+        } else {
+            diskonRow.classList.add('hidden');
+        }
         document.getElementById('mOngkir').textContent = formatRupiah(data.ongkir);
         document.getElementById('mJarak').textContent = '(' + data.jarak_km + ' km)';
+        const kuRow = document.getElementById('mKodeUnikRow');
+        const flipBox = document.getElementById('mFlipBox');
+        if (data.kode_unik && data.kode_unik > 0) {
+            document.getElementById('mKodeUnik').textContent = '+' + formatRupiah(data.kode_unik);
+            kuRow.classList.remove('hidden');
+            document.getElementById('mFlipTotal').textContent = formatRupiah(data.total_harga);
+            document.getElementById('mFlipDetail').textContent = `(asli ${formatRupiah(data.nominal_asli)} + kode unik ${data.kode_unik})`;
+            flipBox.classList.remove('hidden');
+        } else {
+            kuRow.classList.add('hidden');
+            flipBox.classList.add('hidden');
+        }
         document.getElementById('mTotal').textContent = formatRupiah(data.total_harga);
+        document.getElementById('mInvoiceLink').href = data.route_invoice || '#';
+        document.getElementById('mInvoicePdfLink').href = data.route_invoice_pdf || '#';
 
         document.getElementById('mPaymentMethod').textContent = data.payment_method;
         document.getElementById('mDeliveryType').textContent = data.delivery_label;

@@ -5,10 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Helpers\Haversine;
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesanan;
-use App\Models\Limbah;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\Refund;
 use App\Models\User;
 use App\Notifications\UpdatePesanan;
@@ -29,10 +28,15 @@ class PesananController extends Controller
      */
     public function index(Request $request)
     {
-        $orders = Pesanan::with(['detail.item', 'pembayaran', 'refund', 'reviews'])
+        $orders = Pesanan::with(['detail.produk', 'pembayaran', 'refund', 'reviews'])
             ->where('user_id', $request->user()->id)
             ->orderByDesc('tanggal_order')
-            ->get();
+            ->get()
+            ->map(function (Pesanan $order) {
+                $arr = $order->toArray();
+                $arr['invoice_pdf_url'] = $order->getSignedInvoicePdfUrl();
+                return $arr;
+            });
 
         return response()->json([
             'status' => 'success',
@@ -45,7 +49,7 @@ class PesananController extends Controller
      */
     public function show(Request $request, $id)
     {
-        $order = Pesanan::with(['detail.item', 'pembayaran', 'refund', 'reviews'])
+        $order = Pesanan::with(['detail.produk', 'pembayaran', 'refund', 'reviews'])
             ->where('user_id', $request->user()->id)
             ->where(function ($q) use ($id) {
                 $q->where('id', $id)->orWhere('kode_pesanan', $id);
@@ -59,9 +63,12 @@ class PesananController extends Controller
             ], 404);
         }
 
+        $data = $order->toArray();
+        $data['invoice_pdf_url'] = $order->getSignedInvoicePdfUrl();
+
         return response()->json([
             'status' => 'success',
-            'data' => $order,
+            'data' => $data,
         ]);
     }
 
@@ -177,34 +184,30 @@ class PesananController extends Controller
 
             // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
             $sortedItems = collect($validated['items'])->sortBy(function ($item) {
-                $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
-                return ($isLimbah ? 'limbah' : 'produk') . '-' . str_pad((string) $item['produk_id'], 10, '0', STR_PAD_LEFT);
+                return (int) $item['produk_id'];
             })->values()->all();
 
             DB::beginTransaction();
             try {
-                // Kunci baris produk/limbah & hitung subtotal otoritatif di server agar bebas race condition
+                // Kunci baris produk & hitung subtotal otoritatif di server agar bebas race condition
                 $serverSubtotal = 0;
                 $resolvedItems = [];
                 foreach ($sortedItems as $item) {
-                    $isLimbah = (isset($item['item_type']) && in_array(strtolower($item['item_type']), ['limbah', 'app\\models\\limbah']));
-                    $modelClass = $isLimbah ? Limbah::class : ProdukTahu::class;
-                    $model = $modelClass::where('id', $item['produk_id'])->lockForUpdate()->first();
+                    $model = Produk::where('id', $item['produk_id'])->lockForUpdate()->first();
 
                     if (!$model) {
                         DB::rollBack();
                         return response()->json([
                             'status' => 'error',
-                            'message' => 'Item dengan ID ' . $item['produk_id'] . ' tidak ditemukan.',
+                            'message' => 'Produk dengan ID ' . $item['produk_id'] . ' tidak ditemukan.',
                         ], 404);
                     }
 
                     if ($model->stok < $item['qty']) {
                         DB::rollBack();
-                        $nama = $isLimbah ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
                         return response()->json([
                             'status' => 'error',
-                            'message' => "Stok {$nama} tidak mencukupi (sisa: {$model->stok}).",
+                            'message' => "Stok {$model->nama_produk} tidak mencukupi (sisa: {$model->stok}).",
                         ], 422);
                     }
 
@@ -212,11 +215,9 @@ class PesananController extends Controller
                     $qty = (int) $item['qty'];
                     $serverSubtotal += $hargaUnit * $qty;
                     $resolvedItems[] = [
-                        'model_class' => $modelClass,
-                        'model'       => $model,
-                        'is_limbah'   => $isLimbah,
-                        'qty'         => $qty,
-                        'harga_unit'  => $hargaUnit,
+                        'model'      => $model,
+                        'qty'        => $qty,
+                        'harga_unit' => $hargaUnit,
                     ];
                 }
 
@@ -232,26 +233,32 @@ class PesananController extends Controller
                 $recipientPhoneRaw = $validated['no_telepon'] ?? $request->user()->no_telepon;
                 $promo = FirstOrderPromo::evaluate($request->user(), $serverSubtotal, $recipientPhoneRaw);
                 $diskon = $promo['applied'] ? (int) $promo['diskon'] : 0;
-                $totalHarga = max(0, $serverSubtotal - $diskon) + $ongkir;
+                $baseTotal = max(0, $serverSubtotal - $diskon) + $ongkir;
 
                 $kodePesanan = !empty($validated['kode_pesanan'])
                     ? $validated['kode_pesanan']
                     : ('ETI' . date('ymdHis') . strtoupper(Str::random(4)));
 
-                // Generate VA bila metode Transfer
+                // Generate VA & kode unik ala Flip bila metode Transfer
                 $vaNumber = null;
                 $bankTujuan = $validated['bank_tujuan'] ?? null;
-                if ($validated['payment_method'] === 'Transfer' && $bankTujuan) {
-                    $prefix = [
-                        'BCA'     => '8808',
-                        'BRI'     => '26215',
-                        'Mandiri' => '8888',
-                        'BNI'     => '8810',
-                    ][$bankTujuan] ?? '8888';
+                $kodeUnik = 0;
+                if ($validated['payment_method'] === 'Transfer') {
+                    if ($bankTujuan) {
+                        $prefix = [
+                            'BCA'     => '8808',
+                            'BRI'     => '26215',
+                            'Mandiri' => '8888',
+                            'BNI'     => '8810',
+                        ][$bankTujuan] ?? '8888';
 
-                    $numericPart = preg_replace('/[^0-9]/', '', $kodePesanan);
-                    $vaNumber = $prefix . str_pad(substr($numericPart, -8), 8, '0', STR_PAD_LEFT);
+                        $numericPart = preg_replace('/[^0-9]/', '', $kodePesanan);
+                        $vaNumber = $prefix . str_pad(substr($numericPart, -8), 8, '0', STR_PAD_LEFT);
+                    }
+                    $kodeUnik = Pesanan::generateKodeUnik($baseTotal);
                 }
+
+                $totalHarga = $baseTotal + $kodeUnik;
 
                 $pesanan = Pesanan::create([
                     'user_id'             => $userId,
@@ -259,6 +266,7 @@ class PesananController extends Controller
                     'subtotal'            => $serverSubtotal,
                     'diskon'              => $diskon,
                     'ongkir'              => $ongkir,
+                    'kode_unik'           => $kodeUnik,
                     'jarak_km'            => $jarak,
                     'lat_tujuan'          => $latTujuan,
                     'lng_tujuan'          => $lngTujuan,
@@ -281,13 +289,12 @@ class PesananController extends Controller
                 // Buat Detail Pesanan & kurangi stok
                 foreach ($resolvedItems as $resolved) {
                     $model = $resolved['model'];
-                    $namaItem = $resolved['is_limbah'] ? ($model->nama_limbah ?? 'Limbah') : ($model->nama_produk ?? 'Produk');
 
                     DetailPesanan::create([
                         'pesanan_id'   => $pesanan->id,
-                        'item_type'    => $resolved['model_class'],
-                        'item_id'      => $model->id,
-                        'nama_item'    => $namaItem,
+                        'produk_id'    => $model->id,
+                        'jenis_produk' => $model->jenis,
+                        'nama_item'    => $model->nama_produk,
                         'harga_satuan' => $resolved['harga_unit'],
                         'jumlah'       => $resolved['qty'],
                         'subtotal'     => $resolved['harga_unit'] * $resolved['qty'],
@@ -325,12 +332,14 @@ class PesananController extends Controller
                 DB::commit();
                 \App\Support\CartStore::clearUser($request->user());
 
-                $pesanan->load(['detail.item', 'pembayaran']);
+                $pesanan->load(['detail.produk', 'pembayaran']);
+                $resData = $pesanan->toArray();
+                $resData['invoice_pdf_url'] = $pesanan->getSignedInvoicePdfUrl();
 
                 return response()->json([
                     'status' => 'success',
                     'message' => 'Pesanan berhasil dibuat!',
-                    'data' => $pesanan,
+                    'data' => $resData,
                 ], 201);
 
             } catch (\Throwable $e) {
@@ -401,10 +410,8 @@ class PesananController extends Controller
 
             // Kembalikan stok untuk semua item
             foreach ($pesanan->detail as $d) {
-                if ($d->item_type === 'App\\Models\\ProdukTahu' || $d->item_type === ProdukTahu::class) {
-                    ProdukTahu::where('id', $d->item_id)->increment('stok', $d->jumlah);
-                } else {
-                    Limbah::where('id', $d->item_id)->increment('stok', $d->jumlah);
+                if ($d->produk_id) {
+                    Produk::where('id', $d->produk_id)->increment('stok', $d->jumlah);
                 }
             }
 
@@ -589,6 +596,70 @@ class PesananController extends Controller
                 'lat' => (float) $pesanan->lat_tujuan,
                 'lng' => (float) $pesanan->lng_tujuan,
             ] : null,
+        ]);
+    }
+
+    /**
+     * Get structured Invoice data + signed PDF URL for an order.
+     */
+    public function invoice(Request $request, $id)
+    {
+        $pesanan = Pesanan::with(['user:id,username,email,no_telepon', 'detail.produk', 'pembayaran', 'refund'])
+            ->where('user_id', $request->user()->id)
+            ->where(function ($q) use ($id) {
+                $q->where('id', $id)->orWhere('kode_pesanan', $id);
+            })
+            ->first();
+
+        if (!$pesanan) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Pesanan tidak ditemukan.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'nomor_invoice'     => $pesanan->invoice_number,
+                'kode_pesanan'      => $pesanan->kode_pesanan,
+                'tanggal_order'     => $pesanan->tanggal_order?->toIso8601String(),
+                'payment_method'    => $pesanan->payment_method,
+                'payment_status'    => $pesanan->payment_status,
+                'order_status'      => $pesanan->order_status,
+                'delivery_type'     => $pesanan->delivery_type,
+                'delivery_label'    => $pesanan->delivery_label,
+                'bank_tujuan'       => $pesanan->bank_tujuan,
+                'va_number'         => $pesanan->va_number,
+                'alamat_pengiriman' => $pesanan->alamat_pengiriman,
+                'jarak_km'          => (float) ($pesanan->jarak_km ?? 0),
+                'subtotal'          => (int) round((float) $pesanan->subtotal),
+                'diskon'            => (int) round((float) ($pesanan->diskon ?? 0)),
+                'ongkir'            => (int) round((float) ($pesanan->ongkir ?? 0)),
+                'kode_unik'         => (int) ($pesanan->kode_unik ?? 0),
+                'nominal_asli'      => $pesanan->nominal_asli,
+                'total_harga'       => (int) round((float) $pesanan->total_harga),
+                'pdf_url'           => $pesanan->getSignedInvoicePdfUrl(60),
+                'toko' => [
+                    'nama'    => config('toko.nama', 'EcoTahu Jember'),
+                    'alamat'  => config('toko.alamat', 'Jl. Mastrip, Sumbersari, Jember, Jawa Timur'),
+                    'telepon' => config('toko.whatsapp_display', '0838-3372-2986'),
+                    'email'   => config('toko.email', 'hello@ecotahu.id'),
+                ],
+                'pelanggan' => [
+                    'nama'       => $pesanan->user->username ?? '-',
+                    'email'      => $pesanan->user->email ?? '-',
+                    'no_telepon' => $pesanan->no_telepon_penerima ?: ($pesanan->user->no_telepon ?? '-'),
+                ],
+                'items' => $pesanan->detail->map(fn ($d) => [
+                    'produk_id'    => $d->produk_id,
+                    'jenis_produk' => $d->jenis_produk,
+                    'nama_item'    => $d->nama_item,
+                    'harga_satuan' => (int) round((float) $d->harga_satuan),
+                    'jumlah'       => (int) $d->jumlah,
+                    'subtotal'     => (int) round((float) $d->subtotal),
+                ])->values(),
+            ],
         ]);
     }
 }

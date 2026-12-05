@@ -5,10 +5,9 @@ namespace App\Http\Controllers\User;
 use App\Helpers\Haversine;
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesanan;
-use App\Models\Limbah;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\User; // TAMBAHAN
 use App\Notifications\UpdatePesanan; // TAMBAHAN
 use App\Support\CartStore;
@@ -190,18 +189,16 @@ class CheckoutController extends Controller
 
             // Urutkan item secara deterministik untuk mencegah deadlock saat row-level locking
             $sortedCart = collect($freshCart)->sortBy(function ($item) {
-                return ($item['type'] ?? 'produk') . '-' . str_pad((string) ($item['id'] ?? 0), 10, '0', STR_PAD_LEFT);
+                return (int) ($item['id'] ?? 0);
             })->values()->all();
 
             DB::beginTransaction();
 
             try {
-                // Kunci baris produk/limbah di dalam transaksi agar tidak terjadi race condition / overselling
+                // Kunci baris produk di dalam transaksi agar tidak terjadi race condition / overselling
                 $lockedItems = [];
                 foreach ($sortedCart as $item) {
-                    $locked = ($item['type'] ?? 'produk') === 'produk'
-                        ? ProdukTahu::where('id', $item['id'])->lockForUpdate()->first()
-                        : Limbah::where('id', $item['id'])->lockForUpdate()->first();
+                    $locked = Produk::where('id', $item['id'])->lockForUpdate()->first();
 
                     if (!$locked || $locked->stok < $item['qty']) {
                         DB::rollBack();
@@ -216,10 +213,16 @@ class CheckoutController extends Controller
 
                 $vaNumber = null;
                 $bankTujuan = null;
+                $kodeUnik = 0;
+                $baseTotal = max(0, $subtotal - $diskon) + $ongkir;
+
                 if ($validated['payment_method'] === 'Transfer') {
                     $bankTujuan = $validated['bank_tujuan'];
                     $vaNumber = $this->generateVA($bankTujuan, $kodePesanan);
+                    $kodeUnik = Pesanan::generateKodeUnik($baseTotal);
                 }
+
+                $total = $baseTotal + $kodeUnik;
 
                 $pesanan = Pesanan::create([
                     'user_id'             => Auth::id(),
@@ -227,6 +230,7 @@ class CheckoutController extends Controller
                     'subtotal'            => $subtotal,
                     'diskon'              => $diskon,
                     'ongkir'              => $ongkir,
+                    'kode_unik'           => $kodeUnik,
                     'jarak_km'            => $jarak,
                     'lat_tujuan'          => $latTujuan,
                     'lng_tujuan'          => $lngTujuan,
@@ -249,13 +253,12 @@ class CheckoutController extends Controller
                 foreach ($lockedItems as $entry) {
                     $item = $entry['cart'];
                     $locked = $entry['model'];
-                    $model = $item['type'] === 'produk' ? ProdukTahu::class : Limbah::class;
 
                     DetailPesanan::create([
                         'pesanan_id'   => $pesanan->id,
-                        'item_type'    => $model,
-                        'item_id'      => $item['id'],
-                        'nama_item'    => $item['nama'],
+                        'produk_id'    => $locked->id,
+                        'jenis_produk' => $locked->jenis,
+                        'nama_item'    => $locked->nama_produk,
                         'harga_satuan' => $item['harga'],
                         'jumlah'       => $item['qty'],
                         'subtotal'     => $item['harga'] * $item['qty'],

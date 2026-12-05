@@ -3,8 +3,7 @@
 namespace App\Support;
 
 use App\Models\CartItem;
-use App\Models\Limbah;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\User;
 
 class CartStore
@@ -20,10 +19,17 @@ class CartStore
 
     public static function parseKey(string $key): ?array
     {
-        if (preg_match('/^(produk|tahu|limbah)_(\d+)$/', strtolower(trim($key)), $m)) {
+        $clean = strtolower(trim($key));
+        if (preg_match('/^(produk|tahu|limbah)_(\d+)$/', $clean, $m)) {
             return [
                 'type' => self::normalizeType($m[1]),
                 'id'   => (int) $m[2],
+            ];
+        }
+        if (ctype_digit($clean) && (int) $clean > 0) {
+            return [
+                'type' => 'produk',
+                'id'   => (int) $clean,
             ];
         }
         return null;
@@ -35,7 +41,11 @@ class CartStore
             return [];
         }
 
-        $rows = CartItem::where('user_id', $user->id)->orderBy('id')->get();
+        $rows = CartItem::with('produk')
+            ->where('user_id', $user->id)
+            ->orderBy('id')
+            ->get();
+
         if ($rows->isEmpty()) {
             return [];
         }
@@ -43,12 +53,9 @@ class CartStore
         $cart = [];
 
         foreach ($rows as $row) {
-            $type = self::normalizeType((string) $row->item_type);
-            $model = $type === 'produk'
-                ? ProdukTahu::where('status', 'aktif')->find($row->item_id)
-                : Limbah::where('status', 'aktif')->find($row->item_id);
+            $model = $row->produk;
 
-            if (!$model || (int) $model->stok <= 0) {
+            if (!$model || $model->status !== 'aktif' || (int) $model->stok <= 0) {
                 $row->delete();
                 continue;
             }
@@ -60,32 +67,26 @@ class CartStore
                 $row->save();
             }
 
-            $nama = $type === 'produk' ? $model->nama_produk : $model->nama_limbah;
-            $gambarUrl = '';
-            if (!empty($model->gambar)) {
-                $rawGambar = trim((string) $model->gambar);
-                if (str_starts_with($rawGambar, 'http://') || str_starts_with($rawGambar, 'https://')) {
-                    $gambarUrl = $rawGambar;
-                } else {
-                    $clean = ltrim(str_replace('storage/', '', $rawGambar), '/');
-                    $gambarUrl = url('/files/' . $clean);
-                }
-            }
+            $jenis = $model->jenis === 'limbah' ? 'limbah' : 'tahu';
+            $type = $jenis === 'limbah' ? 'limbah' : 'produk';
+            $gambarUrl = $model->gambar_url ?? '';
 
-            $key = $type . '_' . $model->id;
+            $key = 'produk_' . $model->id;
             $cart[$key] = [
                 'type'        => $type,
-                'mobile_type' => $type === 'limbah' ? 'limbah' : 'tahu',
+                'jenis'       => $jenis,
+                'mobile_type' => $jenis,
                 'id'          => (int) $model->id,
+                'produk_id'   => (int) $model->id,
                 'kategori_id' => (int) ($model->kategori_id ?? 0),
-                'nama'        => $nama,
+                'nama'        => (string) $model->nama_produk,
                 'slug'        => (string) ($model->slug ?? ''),
                 'deskripsi'   => (string) ($model->deskripsi ?? ''),
-                'harga'       => (int) $model->harga,
+                'harga'       => (int) round((float) $model->harga),
                 'qty'         => $qty,
                 'gambar'      => $model->gambar,
                 'gambar_url'  => $gambarUrl,
-                'satuan'      => $type === 'limbah' ? ($model->satuan ?? 'kg') : ($model->satuan ?? 'pcs'),
+                'satuan'      => $model->satuan ?: ($jenis === 'limbah' ? 'kg' : 'pcs'),
                 'stok_max'    => (int) $model->stok,
             ];
         }
@@ -101,12 +102,9 @@ class CartStore
         return (int) CartItem::where('user_id', $user->id)->count();
     }
 
-    public static function addItem(User $user, string $rawType, int $itemId, int $qty = 1): array
+    public static function addItem(User $user, string $rawType, int $produkId, int $qty = 1): array
     {
-        $type = self::normalizeType($rawType);
-        $model = $type === 'produk'
-            ? ProdukTahu::where('status', 'aktif')->find($itemId)
-            : Limbah::where('status', 'aktif')->find($itemId);
+        $model = Produk::where('status', 'aktif')->find($produkId);
 
         if (!$model) {
             return [
@@ -117,8 +115,7 @@ class CartStore
         }
 
         $existing = CartItem::where('user_id', $user->id)
-            ->where('item_type', $type)
-            ->where('item_id', $itemId)
+            ->where('produk_id', $model->id)
             ->first();
 
         $newQty = ($existing ? (int) $existing->qty : 0) + max(1, $qty);
@@ -136,28 +133,23 @@ class CartStore
         } else {
             CartItem::create([
                 'user_id'   => $user->id,
-                'item_type' => $type,
-                'item_id'   => $itemId,
+                'produk_id' => $model->id,
                 'qty'       => $newQty,
             ]);
         }
 
-        $nama = $type === 'produk' ? $model->nama_produk : $model->nama_limbah;
-
         return [
             'status'     => 200,
             'success'    => true,
-            'message'    => $nama . ' ditambahkan ke keranjang!',
+            'message'    => $model->nama_produk . ' ditambahkan ke keranjang!',
             'cart_count' => self::countForUser($user),
         ];
     }
 
-    public static function updateQty(User $user, string $rawType, int $itemId, int $qty): array
+    public static function updateQty(User $user, string $rawType, int $produkId, int $qty): array
     {
-        $type = self::normalizeType($rawType);
         $existing = CartItem::where('user_id', $user->id)
-            ->where('item_type', $type)
-            ->where('item_id', $itemId)
+            ->where('produk_id', $produkId)
             ->first();
 
         if (!$existing) {
@@ -168,9 +160,7 @@ class CartStore
             ];
         }
 
-        $model = $type === 'produk'
-            ? ProdukTahu::where('status', 'aktif')->find($itemId)
-            : Limbah::where('status', 'aktif')->find($itemId);
+        $model = Produk::where('status', 'aktif')->find($produkId);
 
         if (!$model || (int) $model->stok <= 0) {
             $existing->delete();
@@ -199,17 +189,15 @@ class CartStore
             'success'       => true,
             'message'       => 'Keranjang diupdate',
             'subtotal'      => collect($cart)->sum(fn ($i) => $i['harga'] * $i['qty']),
-            'item_subtotal' => (int) $model->harga * $existing->qty,
+            'item_subtotal' => (int) round((float) $model->harga) * $existing->qty,
             'cart_count'    => count($cart),
         ];
     }
 
-    public static function removeItem(User $user, string $rawType, int $itemId): array
+    public static function removeItem(User $user, string $rawType, int $produkId): array
     {
-        $type = self::normalizeType($rawType);
         CartItem::where('user_id', $user->id)
-            ->where('item_type', $type)
-            ->where('item_id', $itemId)
+            ->where('produk_id', $produkId)
             ->delete();
 
         return [

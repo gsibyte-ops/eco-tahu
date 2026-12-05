@@ -9,13 +9,18 @@ class Kategori extends Model
     protected $table = 'kategori';
     protected $fillable = ['nama_kategori', 'slug', 'tipe'];
 
+    public function produk()
+    {
+        return $this->hasMany(Produk::class, 'kategori_id');
+    }
+
     public function produkTahu()
     {
-        return $this->hasMany(ProdukTahu::class, 'kategori_id');
+        return $this->hasMany(Produk::class, 'kategori_id')->where('jenis', 'tahu');
     }
 
     public function limbah()
     {
-        return $this->hasMany(Limbah::class, 'kategori_id');
+        return $this->hasMany(Produk::class, 'kategori_id')->where('jenis', 'limbah');
     }
 }

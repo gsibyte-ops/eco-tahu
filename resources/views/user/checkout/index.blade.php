@@ -169,9 +169,15 @@
                                 </label>
                             @endforeach
                         </div>
-                        <div class="mt-3 glass rounded-xl p-3 text-xs flex items-center gap-2" style="color: rgb(var(--info)); background: rgb(var(--info-soft)); border: 1px solid rgb(var(--info) / 0.3);">
-                            <x-icon name="clock" class="w-4 h-4 shrink-0" />
-                            <span>Selesaikan pembayaran dalam <strong>24 jam</strong>, atau pesanan otomatis dibatalkan.</span>
+                        <div class="mt-3 glass rounded-xl p-3 text-xs space-y-1.5" style="color: rgb(var(--info)); background: rgb(var(--info-soft)); border: 1px solid rgb(var(--info) / 0.3);">
+                            <div class="flex items-center gap-2">
+                                <x-icon name="clock" class="w-4 h-4 shrink-0" />
+                                <span>Selesaikan pembayaran dalam <strong>24 jam</strong>, atau pesanan otomatis dibatalkan.</span>
+                            </div>
+                            <div class="flex items-start gap-2 pt-1" style="border-top: 1px dashed rgb(var(--info) / 0.25);">
+                                <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                <span><strong>Kode Unik Verifikasi (ala Flip):</strong> Sistem otomatis menambahkan 3 digit kode unik (Rp 101–999) di akhir nominal transfer agar pembayaranmu cepat dikenali admin tanpa salah orang.</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -377,10 +383,17 @@
                             </span>
                             <span class="font-semibold tabular-nums" style="color: rgb(var(--text-primary));">Rp <span x-text="formatNumber(ongkir)"></span></span>
                         </div>
+                        <div x-show="paymentMethod === 'Transfer'" x-cloak class="flex justify-between text-xs pt-1">
+                            <span style="color: rgb(var(--info));">Kode Unik Verifikasi</span>
+                            <span class="font-semibold" style="color: rgb(var(--info));">+3 digit otomatis</span>
+                        </div>
                     </div>
 
                     <div class="flex justify-between items-center pt-4 mb-5" style="border-top: 2px solid rgb(var(--border));">
-                        <span class="font-bold" style="color: rgb(var(--text-primary));">Total</span>
+                        <span class="font-bold" style="color: rgb(var(--text-primary));">
+                            <span x-show="paymentMethod !== 'Transfer'">Total</span>
+                            <span x-show="paymentMethod === 'Transfer'" x-cloak>Estimasi Total</span>
+                        </span>
                         <span class="text-xl price text-gradient-green">Rp <span x-text="formatNumber(total)"></span></span>
                     </div>
 

@@ -4,9 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Edukasi;
-use App\Models\Limbah;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\Refund;
 use App\Models\Resep;
 use App\Models\Review;
@@ -19,8 +18,8 @@ class DashboardController extends Controller
     public function index()
     {
         // ============ 1. STATISTIK UTAMA ============
-        $totalTahu   = ProdukTahu::sum('stok');
-        $totalLimbah = Limbah::sum('stok');
+        $totalTahu   = (int) Produk::tahu()->sum('stok');
+        $totalLimbah = (int) Produk::limbah()->sum('stok');
         $totalProduk = $totalTahu + $totalLimbah;
 
         $statusLunas = ['paid', 'verified', 'success', 'lunas', 'settlement'];
@@ -121,24 +120,16 @@ class DashboardController extends Controller
         }
 
         // ============ 4. PRODUK TERLARIS & PESANAN TERBARU ============
-        $produkTahuTerlaris = DB::table('detail_pesanan')
-            ->join('produk_tahu', 'detail_pesanan.item_id', '=', 'produk_tahu.id')
-            ->where('detail_pesanan.item_type', 'App\\Models\\ProdukTahu')
-            ->select('produk_tahu.nama_produk', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
-            ->groupBy('produk_tahu.id', 'produk_tahu.nama_produk')
-            ->orderByDesc('total_terjual')->limit(5)->get();
-
-        $produkLimbahTerlaris = DB::table('detail_pesanan')
-            ->join('limbah', 'detail_pesanan.item_id', '=', 'limbah.id')
-            ->where('detail_pesanan.item_type', 'App\\Models\\Limbah')
-            ->select('limbah.nama_limbah as nama_produk', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
-            ->groupBy('limbah.id', 'limbah.nama_limbah')
-            ->orderByDesc('total_terjual')->limit(5)->get();
-
-        $produkTerlaris = $produkTahuTerlaris->concat($produkLimbahTerlaris)->sortByDesc('total_terjual')->take(5)->values();
+        $produkTerlaris = DB::table('detail_pesanan')
+            ->join('produk', 'detail_pesanan.produk_id', '=', 'produk.id')
+            ->select('produk.nama_produk', 'produk.jenis', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
+            ->groupBy('produk.id', 'produk.nama_produk', 'produk.jenis')
+            ->orderByDesc('total_terjual')
+            ->limit(5)
+            ->get();
 
         $pesananTerbaru = Pesanan::with('user')->orderByDesc('tanggal_order')->limit(5)->get();
-        $ulasanTerbaru  = Review::with(['user', 'reviewable'])->orderByDesc('id')->limit(5)->get();
+        $ulasanTerbaru  = Review::with(['user', 'produk'])->orderByDesc('id')->limit(5)->get();
         $refundTerbaru  = Refund::with('pesanan.user')->orderByDesc('id')->limit(5)->get();
 
         return view('admin.dashboard', compact(
@@ -160,8 +151,8 @@ class DashboardController extends Controller
     public function getStats()
     {
         $statusLunas = ['paid', 'verified', 'success', 'lunas', 'settlement'];
-        $totalTahu   = ProdukTahu::sum('stok');
-        $totalLimbah = Limbah::sum('stok');
+        $totalTahu   = (int) Produk::tahu()->sum('stok');
+        $totalLimbah = (int) Produk::limbah()->sum('stok');
         $totalProduk = $totalTahu + $totalLimbah;
 
         return response()->json([

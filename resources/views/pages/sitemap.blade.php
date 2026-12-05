@@ -9,7 +9,7 @@
             <ul class="list-disc pl-5 space-y-2 text-lg" style="color: rgb(var(--text-secondary));">
                 <li><a href="{{ route('home') }}" class="hover:text-emerald-600 hover:underline">Beranda</a></li>
                 <li><a href="{{ route('user.produk.index') }}" class="hover:text-emerald-600 hover:underline">Katalog Produk Tahu</a></li>
-                <li><a href="{{ route('user.limbah.index') }}" class="hover:text-emerald-600 hover:underline">Katalog Produk Limbah</a></li>
+                <li><a href="{{ route('user.produk.index', ['jenis' => 'limbah']) }}" class="hover:text-emerald-600 hover:underline">Katalog Produk Limbah</a></li>
                 <li><a href="{{ route('user.resep.index') }}" class="hover:text-emerald-600 hover:underline">Resep</a></li>
                 <li><a href="{{ route('user.edukasi.index') }}" class="hover:text-emerald-600 hover:underline">Artikel Edukasi</a></li>
                 <li><a href="{{ route('halaman.bantuan') }}" class="hover:text-emerald-600 hover:underline">Pusat Bantuan</a></li>

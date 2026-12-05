@@ -4,9 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Edukasi;
-use App\Models\Limbah;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\Refund;
 use App\Models\Resep;
 use App\Models\Review;
@@ -33,8 +32,8 @@ class AdminDashboardController extends Controller
         }
 
         $statusLunas = ['paid', 'verified', 'success', 'lunas', 'settlement'];
-        $totalTahu   = (int) ProdukTahu::sum('stok');
-        $totalLimbah = (int) Limbah::sum('stok');
+        $totalTahu   = (int) Produk::tahu()->sum('stok');
+        $totalLimbah = (int) Produk::limbah()->sum('stok');
 
         $stats = [
             'total_pesanan'        => Pesanan::count(),
@@ -90,31 +89,16 @@ class AdminDashboardController extends Controller
             ];
         }
 
-        $produkTahuTerlaris = DB::table('detail_pesanan')
-            ->join('produk_tahu', 'detail_pesanan.item_id', '=', 'produk_tahu.id')
-            ->where('detail_pesanan.item_type', ProdukTahu::class)
-            ->select('produk_tahu.nama_produk', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
-            ->groupBy('produk_tahu.id', 'produk_tahu.nama_produk')
+        $produkTerlaris = DB::table('detail_pesanan')
+            ->join('produk', 'detail_pesanan.produk_id', '=', 'produk.id')
+            ->select('produk.nama_produk', 'produk.jenis', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
+            ->groupBy('produk.id', 'produk.nama_produk', 'produk.jenis')
             ->orderByDesc('total_terjual')
             ->limit(5)
-            ->get();
-
-        $produkLimbahTerlaris = DB::table('detail_pesanan')
-            ->join('limbah', 'detail_pesanan.item_id', '=', 'limbah.id')
-            ->where('detail_pesanan.item_type', Limbah::class)
-            ->select('limbah.nama_limbah as nama_produk', DB::raw('SUM(detail_pesanan.jumlah) as total_terjual'))
-            ->groupBy('limbah.id', 'limbah.nama_limbah')
-            ->orderByDesc('total_terjual')
-            ->limit(5)
-            ->get();
-
-        $produkTerlaris = $produkTahuTerlaris
-            ->concat($produkLimbahTerlaris)
-            ->sortByDesc('total_terjual')
-            ->take(5)
-            ->values()
+            ->get()
             ->map(fn ($item) => [
                 'nama_produk'   => $item->nama_produk,
+                'jenis'         => $item->jenis,
                 'total_terjual' => (int) $item->total_terjual,
             ]);
 
@@ -150,14 +134,14 @@ class AdminDashboardController extends Controller
                 'tanggal'        => $r->tanggal_refund?->format('d M Y H:i'),
             ]);
 
-        $ulasanTerbaru = Review::with(['user:id,username', 'reviewable'])
+        $ulasanTerbaru = Review::with(['user:id,username', 'produk'])
             ->orderByDesc('id')
             ->limit(5)
             ->get()
             ->map(fn ($rev) => [
                 'id'         => $rev->id,
                 'customer'   => $rev->user->username ?? 'Pelanggan',
-                'item_name'  => $rev->reviewable?->nama_produk ?? $rev->reviewable?->nama_limbah ?? 'Produk',
+                'item_name'  => $rev->produk?->nama_produk ?? 'Produk',
                 'rating'     => (int) $rev->rating,
                 'komentar'   => $rev->komentar,
                 'media_type' => $rev->media_type,

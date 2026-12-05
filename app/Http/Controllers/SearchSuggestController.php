@@ -3,8 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Edukasi;
-use App\Models\Limbah;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\Resep;
 use Illuminate\Http\Request;
 
@@ -23,49 +22,36 @@ class SearchSuggestController extends Controller
         }
 
         $q = mb_substr($q, 0, 80);
-        $limit = $scope === 'all' ? 4 : 7;
+        $limit = $scope === 'all' ? 6 : 8;
         $items = [];
 
-        if ($scope === 'all' || $scope === 'produk') {
-            $produk = ProdukTahu::where('status', 'aktif')
+        if ($scope === 'all' || $scope === 'produk' || $scope === 'limbah') {
+            $produkQuery = Produk::aktif()
                 ->where('nama_produk', 'like', "%{$q}%")
-                ->orderByDesc('id')
+                ->orderByDesc('id');
+
+            if ($scope === 'limbah') {
+                $produkQuery->limbah();
+            }
+
+            $produk = $produkQuery
                 ->limit($limit)
-                ->get(['id', 'nama_produk', 'slug', 'harga', 'satuan', 'stok', 'gambar']);
+                ->get(['id', 'jenis', 'nama_produk', 'slug', 'harga', 'satuan', 'stok', 'gambar']);
 
             foreach ($produk as $p) {
+                $defaultSatuan = $p->jenis === 'limbah' ? 'kg' : 'pcs';
+                $satuan = $p->satuan ?: $defaultSatuan;
                 $stokText = ($p->stok ?? 0) > 0
-                    ? "Stok {$p->stok} " . ($p->satuan ?? 'pcs')
+                    ? "Stok {$p->stok} {$satuan}"
                     : 'Stok Habis';
+
                 $items[] = [
-                    'type'  => 'produk',
-                    'badge' => 'Produk Tahu',
+                    'type'  => $p->jenis === 'limbah' ? 'limbah' : 'produk',
+                    'badge' => $p->jenis === 'limbah' ? 'Produk Limbah' : 'Olahan Tahu',
                     'name'  => $p->nama_produk,
-                    'meta'  => 'Rp ' . number_format((float) $p->harga, 0, ',', '.') . ' / ' . ($p->satuan ?? 'pcs') . ' · ' . $stokText,
-                    'image' => $p->gambar ? asset('storage/' . ltrim($p->gambar, '/')) : null,
+                    'meta'  => 'Rp ' . number_format((float) $p->harga, 0, ',', '.') . ' / ' . $satuan . ' · ' . $stokText,
+                    'image' => $p->gambar_url,
                     'url'   => route('user.produk.show', $p->slug),
-                ];
-            }
-        }
-
-        if ($scope === 'all' || $scope === 'limbah') {
-            $limbah = Limbah::where('status', 'aktif')
-                ->where('nama_limbah', 'like', "%{$q}%")
-                ->orderByDesc('id')
-                ->limit($limit)
-                ->get(['id', 'nama_limbah', 'slug', 'harga', 'satuan', 'stok', 'gambar']);
-
-            foreach ($limbah as $l) {
-                $stokText = ($l->stok ?? 0) > 0
-                    ? "Stok {$l->stok} " . ($l->satuan ?? 'kg')
-                    : 'Stok Habis';
-                $items[] = [
-                    'type'  => 'limbah',
-                    'badge' => 'Ampas Tahu',
-                    'name'  => $l->nama_limbah,
-                    'meta'  => 'Rp ' . number_format((float) $l->harga, 0, ',', '.') . ' / ' . ($l->satuan ?? 'kg') . ' · ' . $stokText,
-                    'image' => $l->gambar ? asset('storage/' . ltrim($l->gambar, '/')) : null,
-                    'url'   => route('user.limbah.show', $l->slug),
                 ];
             }
         }
@@ -121,6 +107,6 @@ class SearchSuggestController extends Controller
             $items = array_slice($items, 0, 10);
         }
 
-        return response()->json(['items' => array_values($items)]);
+        return response()->json(['items' => $items]);
     }
 }

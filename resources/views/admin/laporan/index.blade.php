@@ -307,7 +307,7 @@
                 </h3>
             </div>
             @if ($dangerProduk)
-                <a href="{{ route('admin.produk-tahu.index') }}" class="text-xs font-semibold" style="color: rgb(var(--danger));">
+                <a href="{{ route('admin.produk.index', ['jenis' => 'tahu']) }}" class="text-xs font-semibold" style="color: rgb(var(--danger));">
                     Kelola →
                 </a>
             @endif
@@ -316,7 +316,7 @@
         @if ($dangerProduk)
             <div class="space-y-2">
                 @foreach ($stokMenipis as $p)
-                    <a href="{{ route('admin.produk-tahu.edit', $p->id) }}"
+                    <a href="{{ route('admin.produk.edit', $p->id) }}"
                        class="flex justify-between items-center rounded-xl px-3 py-2.5 transition glass-card"
                        style="border: 1px solid rgb(var(--border-soft));">
                         <div class="min-w-0">
@@ -354,7 +354,7 @@
                 </h3>
             </div>
             @if ($dangerLimbah)
-                <a href="{{ route('admin.limbah.index') }}" class="text-xs font-semibold" style="color: rgb(var(--danger));">
+                <a href="{{ route('admin.produk.index', ['jenis' => 'limbah']) }}" class="text-xs font-semibold" style="color: rgb(var(--danger));">
                     Kelola →
                 </a>
             @endif
@@ -363,11 +363,11 @@
         @if ($dangerLimbah)
             <div class="space-y-2">
                 @foreach ($limbahMenipis as $l)
-                    <a href="{{ route('admin.limbah.edit', $l->id) }}"
+                    <a href="{{ route('admin.produk.edit', $l->id) }}"
                        class="flex justify-between items-center rounded-xl px-3 py-2.5 transition glass-card"
                        style="border: 1px solid rgb(var(--border-soft));">
                         <div class="min-w-0">
-                            <p class="text-sm font-medium txt-primary truncate">{{ $l->nama_limbah }}</p>
+                            <p class="text-sm font-medium txt-primary truncate">{{ $l->nama_produk }}</p>
                             <p class="text-xs txt-secondary">Rp {{ number_format($l->harga, 0, ',', '.') }}/{{ $l->satuan }} · {{ $l->kategori->nama_kategori ?? '-' }}</p>
                         </div>
                         <span class="text-xs font-bold px-2 py-1 rounded-lg flex-shrink-0 ml-2"

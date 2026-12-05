@@ -14,7 +14,7 @@ class PesananController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Pesanan::with(['detail.item', 'refund'])
+        $query = Pesanan::with(['detail.produk', 'refund'])
             ->where('user_id', Auth::id())
             ->orderByDesc('tanggal_order');
 
@@ -38,7 +38,7 @@ class PesananController extends Controller
 
     public function show(string $kode)
     {
-        $pesanan = Pesanan::with(['detail.item', 'pembayaran', 'refund'])
+        $pesanan = Pesanan::with(['detail.produk', 'pembayaran', 'refund'])
             ->where('kode_pesanan', $kode)
             ->where('user_id', Auth::id())
             ->firstOrFail();
@@ -88,10 +88,8 @@ class PesananController extends Controller
             ]);
 
             foreach ($pesanan->detail as $d) {
-                if ($d->item_type === 'App\\Models\\ProdukTahu') {
-                    \App\Models\ProdukTahu::where('id', $d->item_id)->increment('stok', $d->jumlah);
-                } else {
-                    \App\Models\Limbah::where('id', $d->item_id)->increment('stok', $d->jumlah);
+                if ($d->produk_id) {
+                    \App\Models\Produk::where('id', $d->produk_id)->increment('stok', $d->jumlah);
                 }
             }
 

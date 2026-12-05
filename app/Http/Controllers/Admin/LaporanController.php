@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Limbah;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -143,54 +142,42 @@ class LaporanController extends Controller
             }
         }
 
-        // ============ SEMUA PRODUK ============
-        // Gunakan leftJoinSub (bukan subquery di dalam klausa ON) agar kompatibel penuh dengan TiDB Cloud & MySQL 8
-        $produkSalesSub = DB::table('detail_pesanan')
+        // ============ SEMUA PRODUK (TAHU & LIMBAH DARI 1 TABEL PRODUK) ============
+        $salesSub = DB::table('detail_pesanan')
             ->join('pesanan', 'pesanan.id', '=', 'detail_pesanan.pesanan_id')
-            ->where('detail_pesanan.item_type', '=', 'App\\Models\\ProdukTahu')
             ->where('pesanan.payment_status', '=', 'paid')
             ->whereBetween('pesanan.tanggal_order', [$periode['dari'], $periode['sampai']])
             ->select(
-                'detail_pesanan.item_id',
+                'detail_pesanan.produk_id',
                 DB::raw('SUM(detail_pesanan.jumlah) as total_qty'),
                 DB::raw('SUM(detail_pesanan.subtotal) as total_omzet')
             )
-            ->groupBy('detail_pesanan.item_id');
+            ->groupBy('detail_pesanan.produk_id');
 
-        $semuaProduk = DB::table('produk_tahu')
-            ->leftJoinSub($produkSalesSub, 'sales', 'produk_tahu.id', '=', 'sales.item_id')
+        $semuaProduk = DB::table('produk')
+            ->leftJoinSub($salesSub, 'sales', 'produk.id', '=', 'sales.produk_id')
+            ->where('produk.jenis', 'tahu')
             ->select(
-                'produk_tahu.id',
-                'produk_tahu.nama_produk',
-                'produk_tahu.harga',
-                'produk_tahu.stok',
+                'produk.id',
+                'produk.nama_produk',
+                'produk.harga',
+                'produk.stok',
+                'produk.satuan',
                 DB::raw('COALESCE(sales.total_qty, 0) as total_qty'),
                 DB::raw('COALESCE(sales.total_omzet, 0) as total_omzet')
             )
             ->orderByDesc('total_qty')
             ->get();
 
-        // ============ SEMUA LIMBAH ============
-        $limbahSalesSub = DB::table('detail_pesanan')
-            ->join('pesanan', 'pesanan.id', '=', 'detail_pesanan.pesanan_id')
-            ->where('detail_pesanan.item_type', '=', 'App\\Models\\Limbah')
-            ->where('pesanan.payment_status', '=', 'paid')
-            ->whereBetween('pesanan.tanggal_order', [$periode['dari'], $periode['sampai']])
+        $semuaLimbah = DB::table('produk')
+            ->leftJoinSub($salesSub, 'sales', 'produk.id', '=', 'sales.produk_id')
+            ->where('produk.jenis', 'limbah')
             ->select(
-                'detail_pesanan.item_id',
-                DB::raw('SUM(detail_pesanan.jumlah) as total_qty'),
-                DB::raw('SUM(detail_pesanan.subtotal) as total_omzet')
-            )
-            ->groupBy('detail_pesanan.item_id');
-
-        $semuaLimbah = DB::table('limbah')
-            ->leftJoinSub($limbahSalesSub, 'sales', 'limbah.id', '=', 'sales.item_id')
-            ->select(
-                'limbah.id',
-                'limbah.nama_limbah as nama_produk',
-                'limbah.harga',
-                'limbah.stok',
-                'limbah.satuan',
+                'produk.id',
+                'produk.nama_produk',
+                'produk.harga',
+                'produk.stok',
+                'produk.satuan',
                 DB::raw('COALESCE(sales.total_qty, 0) as total_qty'),
                 DB::raw('COALESCE(sales.total_omzet, 0) as total_omzet')
             )
@@ -220,14 +207,16 @@ class LaporanController extends Controller
             ->get();
 
         // ============ STOK MENIPIS ============
-        $stokMenipis = ProdukTahu::where('stok', '<=', 10)
-            ->where('status', 'aktif')
+        $stokMenipis = Produk::tahu()
+            ->aktif()
+            ->where('stok', '<=', 10)
             ->orderBy('stok')
             ->limit(10)
             ->get();
 
-        $limbahMenipis = Limbah::where('stok', '<=', 10)
-            ->where('status', 'aktif')
+        $limbahMenipis = Produk::limbah()
+            ->aktif()
+            ->where('stok', '<=', 10)
             ->orderBy('stok')
             ->limit(10)
             ->get();
@@ -313,8 +302,8 @@ class LaporanController extends Controller
             fputcsv($file, []);
 
             fputcsv($file, [
-                'No', 'Kode Pesanan', 'Tanggal', 'Pelanggan', 'Email',
-                'Produk', 'Qty', 'Subtotal (Rp)', 'Ongkir (Rp)', 'Total (Rp)',
+                'No', 'No. Invoice', 'Kode Pesanan', 'Tanggal', 'Pelanggan', 'Email',
+                'Produk', 'Qty', 'Subtotal (Rp)', 'Diskon (Rp)', 'Ongkir (Rp)', 'Kode Unik (Rp)', 'Total Bayar (Rp)',
                 'Metode Bayar', 'Status Bayar', 'Status Pesanan',
             ]);
 
@@ -324,6 +313,7 @@ class LaporanController extends Controller
                     foreach ($p->detail as $i => $d) {
                         fputcsv($file, [
                             $no,
+                            $i === 0 ? $p->invoice_number : '',
                             $i === 0 ? $p->kode_pesanan : '',
                             $i === 0 ? $p->tanggal_order->format('d M Y H:i') : '',
                             $i === 0 ? ($p->user->username ?? '-') : '',
@@ -331,8 +321,10 @@ class LaporanController extends Controller
                             $d->nama_item,
                             $d->jumlah,
                             $d->subtotal,
-                            $i === 0 ? $p->ongkir : '',
-                            $i === 0 ? $p->total_harga : '',
+                            $i === 0 ? (int) ($p->diskon ?? 0) : '',
+                            $i === 0 ? (int) ($p->ongkir ?? 0) : '',
+                            $i === 0 ? (int) ($p->kode_unik ?? 0) : '',
+                            $i === 0 ? (int) round((float) $p->total_harga) : '',
                             $i === 0 ? $p->payment_method : '',
                             $i === 0 ? ucfirst($p->payment_status) : '',
                             $i === 0 ? ucfirst($p->order_status) : '',
@@ -340,9 +332,10 @@ class LaporanController extends Controller
                     }
                 } else {
                     fputcsv($file, [
-                        $no, $p->kode_pesanan, $p->tanggal_order->format('d M Y H:i'),
+                        $no, $p->invoice_number, $p->kode_pesanan, $p->tanggal_order->format('d M Y H:i'),
                         $p->user->username ?? '-', $p->user->email ?? '-',
-                        '-', 0, 0, $p->ongkir, $p->total_harga,
+                        '-', 0, 0, (int) ($p->diskon ?? 0), (int) ($p->ongkir ?? 0), (int) ($p->kode_unik ?? 0),
+                        (int) round((float) $p->total_harga),
                         $p->payment_method, ucfirst($p->payment_status), ucfirst($p->order_status),
                     ]);
                 }

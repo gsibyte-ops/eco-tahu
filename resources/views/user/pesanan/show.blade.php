@@ -173,11 +173,25 @@
     <div class="glass-card p-6 mb-5">
         <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
             <div>
-                <p class="text-xs mb-1" style="color: rgb(var(--text-muted));">Kode Pesanan</p>
+                <p class="text-xs mb-1" style="color: rgb(var(--text-muted));">Kode Pesanan · <span class="font-semibold" style="color: rgb(var(--brand-strong));">{{ $pesanan->invoice_number }}</span></p>
                 <p class="text-2xl font-extrabold tabular-nums" style="color: rgb(var(--text-primary));">#{{ $pesanan->kode_pesanan }}</p>
                 <p class="text-sm mt-1 tabular-nums" style="color: rgb(var(--text-secondary));">{{ $pesanan->tanggal_order->format('d M Y, H:i') }}</p>
             </div>
-            <span class="px-3 py-1.5 rounded-lg text-sm font-bold border" style="{{ $statusStyle }}">{{ ucfirst($pesanan->order_status) }}</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('user.pesanan.invoice', $pesanan->kode_pesanan) }}"
+                   class="glass-btn px-3.5 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold"
+                   style="color: rgb(var(--brand-strong)); border-color: rgb(var(--brand) / 0.3);">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Lihat Invoice
+                </a>
+                <a href="{{ route('user.pesanan.invoicePdf', $pesanan->kode_pesanan) }}"
+                   class="glass-btn px-3.5 py-1.5 inline-flex items-center gap-1.5 text-xs font-bold"
+                   style="color: rgb(var(--info)); border-color: rgb(var(--info) / 0.3);">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    Unduh PDF
+                </a>
+                <span class="px-3 py-1.5 rounded-lg text-sm font-bold border" style="{{ $statusStyle }}">{{ ucfirst($pesanan->order_status) }}</span>
+            </div>
         </div>
 
         @if ($pesanan->order_status === 'dibatalkan')
@@ -259,14 +273,14 @@
         <div class="space-y-3">
             @foreach ($pesanan->detail as $d)
                 <div class="flex items-center gap-3 py-2 last:border-0" style="border-bottom: 1px solid rgb(var(--border-soft));">
-                    @if ($d->item && $d->item->gambar)
-                        <img src="{{ asset('storage/' . $d->item->gambar) }}"
+                    @if ($d->produk && $d->produk->gambar)
+                        <img src="{{ $d->produk->gambar_url }}"
                              alt="{{ $d->nama_item }}"
                              class="w-11 h-11 rounded-lg object-cover flex-shrink-0 border"
                              style="border-color: rgb(var(--border-soft));">
                     @else
-                        <div class="w-11 h-11 rounded-lg flex items-center justify-center flex-shrink-0" style="background: rgb(var(--bg-secondary)); color: rgb(var(--{{ $d->item_type === 'App\\Models\\ProdukTahu' ? 'brand' : 'accent' }}));">
-                            <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-5 h-5" />
+                        <div class="w-11 h-11 rounded-lg flex items-center justify-center flex-shrink-0" style="background: rgb(var(--bg-secondary)); color: rgb(var(--{{ ($d->jenis_produk ?? 'tahu') === 'tahu' ? 'brand' : 'accent' }}));">
+                            <x-icon :name="($d->jenis_produk ?? 'tahu') === 'tahu' ? 'cube' : 'recycle'" class="w-5 h-5" />
                         </div>
                     @endif
                     <div class="flex-1 min-w-0">
@@ -309,8 +323,14 @@
                 <span style="color: rgb(var(--text-secondary));">Ongkir ({{ $pesanan->jarak_km > 0 ? $pesanan->jarak_km . ' km' : 'Ambil di Tempat' }})</span>
                 <span class="font-semibold tabular-nums" style="color: rgb(var(--text-primary));">Rp {{ number_format($pesanan->ongkir, 0, ',', '.') }}</span>
             </div>
+            @if (($pesanan->kode_unik ?? 0) > 0)
+                <div class="flex justify-between">
+                    <span class="font-medium" style="color: rgb(var(--info));">Kode Unik Verifikasi (Dana Kode Unik)</span>
+                    <span class="font-bold tabular-nums" style="color: rgb(var(--info));">+Rp {{ number_format($pesanan->kode_unik, 0, ',', '.') }}</span>
+                </div>
+            @endif
             <div class="flex justify-between items-center pt-3" style="border-top: 1px solid rgb(var(--border-soft));">
-                <span class="font-bold" style="color: rgb(var(--text-primary));">Total</span>
+                <span class="font-bold" style="color: rgb(var(--text-primary));">Total {{ $pesanan->payment_method === 'Transfer' ? 'Transfer' : 'Bayar' }}</span>
                 <span class="text-xl price text-gradient-green tabular-nums">Rp {{ number_format($pesanan->total_harga, 0, ',', '.') }}</span>
             </div>
         </div>
@@ -333,9 +353,28 @@
                             <span id="copyLabelDetail">Copy</span>
                         </button>
                     </div>
+                    @php
+                        $totalFmt = number_format($pesanan->total_harga, 0, ',', '.');
+                        $hasKodeUnikShow = ($pesanan->kode_unik ?? 0) > 0 && strlen($totalFmt) > 3;
+                        $headShow = $hasKodeUnikShow ? substr($totalFmt, 0, -3) : $totalFmt;
+                        $tailShow = $hasKodeUnikShow ? substr($totalFmt, -3) : '';
+                    @endphp
                     <div class="pt-3" style="border-top: 1px solid rgb(255 255 255 / 0.3);">
-                        <p class="text-xs opacity-80 mb-1">Total Transfer</p>
-                        <p class="text-2xl font-bold tabular-nums">Rp {{ number_format($pesanan->total_harga, 0, ',', '.') }}</p>
+                        <p class="text-xs opacity-80 mb-1">Total Transfer (Wajib Tepat Hingga 3 Digit Terakhir)</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="text-2xl sm:text-3xl font-extrabold tabular-nums">
+                                Rp {{ $headShow }}@if($hasKodeUnikShow)<span class="px-1.5 py-0.5 rounded-md bg-amber-300 text-slate-900 font-black">{{ $tailShow }}</span>@endif
+                            </p>
+                            <button type="button" onclick="copyNominalDetail({{ (int) round((float) $pesanan->total_harga) }})" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition" style="background: rgb(255 255 255 / 0.2); backdrop-filter: blur(20px);">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                <span id="copyNominalDetailLabel">Salin Nominal</span>
+                            </button>
+                        </div>
+                        @if ($hasKodeUnikShow)
+                            <div class="mt-3 px-3 py-2 rounded-xl text-xs leading-relaxed" style="background: rgb(255 255 255 / 0.16);">
+                                Termasuk <strong>Kode Unik +Rp {{ number_format($pesanan->kode_unik, 0, ',', '.') }}</strong>. Transfer tepat sesuai nominal di atas (jangan dibulatkan) agar langsung dikenali admin.
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -387,18 +426,10 @@
             <div class="flex flex-wrap gap-2">
                 @foreach ($pesanan->detail as $d)
                     @php
-                        $slug = null;
-                        $itemType = null;
-                        if ($d->item_type === 'App\\Models\\ProdukTahu') {
-                            $slug = \App\Models\ProdukTahu::find($d->item_id)?->slug;
-                            $itemType = 'produk';
-                        } else {
-                            $slug = \App\Models\Limbah::find($d->item_id)?->slug;
-                            $itemType = 'limbah';
-                        }
+                        $slug = $d->produk?->slug;
                     @endphp
                     @if ($slug)
-                        <a href="{{ $itemType === 'produk' ? route('user.produk.show', $slug) : route('user.limbah.show', $slug) }}"
+                        <a href="{{ route('user.produk.show', $slug) }}"
                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition"
                            style="background: rgb(var(--surface)); color: rgb(var(--accent)); border: 1px solid rgb(var(--accent) / 0.3);">
                             <x-icon name="star-solid" class="w-4 h-4 text-amber-400" /> Ulas: {{ $d->nama_item }}
@@ -585,6 +616,16 @@
 @push('scripts')
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+    function copyNominalDetail(amount) {
+        navigator.clipboard.writeText(String(amount)).then(() => {
+            const label = document.getElementById('copyNominalDetailLabel');
+            if (label) {
+                label.textContent = 'Nominal Disalin!';
+                setTimeout(() => { label.textContent = 'Salin Nominal'; }, 1800);
+            }
+        });
+    }
+
     function validateBuktiTransferShow(input) {
         const file = input.files && input.files[0];
         if (!file) return;

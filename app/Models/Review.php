@@ -11,19 +11,28 @@ class Review extends Model
     protected $fillable = [
         'user_id',
         'pesanan_id',
-        'reviewable_type',
-        'reviewable_id',
+        'produk_id',
         'rating',
         'komentar',
         'media_path',
         'media_type',
     ];
 
-    protected $appends = ['media_url'];
+    protected $appends = ['media_url', 'reviewable_id', 'reviewable_type'];
 
     protected $casts = [
         'rating' => 'integer',
     ];
+
+    public function getReviewableIdAttribute(): ?int
+    {
+        return $this->produk_id ? (int) $this->produk_id : null;
+    }
+
+    public function getReviewableTypeAttribute(): string
+    {
+        return $this->produk?->jenis === 'limbah' ? 'limbah' : 'tahu';
+    }
 
     public function getMediaUrlAttribute(): ?string
     {
@@ -40,12 +49,16 @@ class Review extends Model
         return $this->belongsTo(Pesanan::class);
     }
 
-    public function reviewable()
+    public function produk()
     {
-        return $this->morphTo();
+        return $this->belongsTo(Produk::class, 'produk_id');
     }
 
-    // Helper: string rating numerik (contoh: 4/5)
+    public function reviewable()
+    {
+        return $this->produk();
+    }
+
     public function getBintangAttribute(): string
     {
         return "{$this->rating}/5";

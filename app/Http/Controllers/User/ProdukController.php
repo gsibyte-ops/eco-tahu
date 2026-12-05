@@ -4,16 +4,25 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 
 class ProdukController extends Controller
 {
     public function index()
     {
-        $query = ProdukTahu::with('kategori')
+        $jenis = strtolower(trim((string) request('jenis', '')));
+        if (!in_array($jenis, ['tahu', 'limbah'], true)) {
+            $jenis = '';
+        }
+
+        $query = Produk::with('kategori')
             ->withCount('reviews')
             ->withAvg('reviews', 'rating')
-            ->where('status', 'aktif');
+            ->aktif();
+
+        if ($jenis !== '') {
+            $query->where('jenis', $jenis);
+        }
 
         if (request('kategori')) {
             $query->where('kategori_id', request('kategori'));
@@ -32,25 +41,38 @@ class ProdukController extends Controller
         }
 
         $produk = $query->paginate(12)->withQueryString();
-        $kategori = Kategori::where('tipe', 'produk_tahu')->get();
 
-        return view('user.produk.index', compact('produk', 'kategori'));
+        $kategoriQuery = Kategori::orderBy('nama_kategori');
+        if ($jenis === 'tahu') {
+            $kategoriQuery->where('tipe', 'produk_tahu');
+        } elseif ($jenis === 'limbah') {
+            $kategoriQuery->where('tipe', 'limbah');
+        }
+        $kategori = $kategoriQuery->get();
+
+        $counts = [
+            'all'    => Produk::aktif()->count(),
+            'tahu'   => Produk::aktif()->tahu()->count(),
+            'limbah' => Produk::aktif()->limbah()->count(),
+        ];
+
+        return view('user.produk.index', compact('produk', 'kategori', 'jenis', 'counts'));
     }
 
     public function show($slug)
     {
-        $produk = ProdukTahu::with('kategori')
+        $produk = Produk::with('kategori')
             ->withCount('reviews')
             ->withAvg('reviews', 'rating')
             ->where('slug', $slug)
-            ->where('status', 'aktif')
+            ->aktif()
             ->firstOrFail();
 
-        $related = ProdukTahu::withCount('reviews')
+        $related = Produk::withCount('reviews')
             ->withAvg('reviews', 'rating')
-            ->where('status', 'aktif')
+            ->aktif()
             ->where('id', '!=', $produk->id)
-            ->where('kategori_id', $produk->kategori_id)
+            ->where('jenis', $produk->jenis)
             ->limit(4)
             ->get();
 

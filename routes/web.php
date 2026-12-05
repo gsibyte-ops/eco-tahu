@@ -4,15 +4,15 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EdukasiController as AdminEdukasiController;
 use App\Http\Controllers\Admin\KategoriController;
 use App\Http\Controllers\Admin\LaporanController;
-use App\Http\Controllers\Admin\LimbahController as AdminLimbahController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
 use App\Http\Controllers\Admin\PelangganController;
 use App\Http\Controllers\Admin\PesananController as AdminPesananController;
-use App\Http\Controllers\Admin\ProdukTahuController;
+use App\Http\Controllers\Admin\ProdukController as AdminProdukController;
 use App\Http\Controllers\Admin\RefundController;
 use App\Http\Controllers\Admin\ResepController as AdminResepController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SearchSuggestController;
 use App\Http\Controllers\User\CartController;
@@ -98,6 +98,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('pesanan')->name('user.pesanan.')->group(function () {
         Route::get('/', [PesananController::class, 'index'])->name('index');
         Route::get('/{kode}', [PesananController::class, 'show'])->name('show');
+        Route::get('/{kode}/invoice', [InvoiceController::class, 'userShow'])->name('invoice');
+        Route::get('/{kode}/invoice/pdf', [InvoiceController::class, 'userPdf'])->name('invoicePdf');
         Route::post('/{kode}/cancel', [PesananController::class, 'cancel'])->name('cancel');
         Route::post('/{kode}/upload-bukti', [PesananController::class, 'uploadBukti'])->name('uploadBukti');
         Route::get('/{kode}/tracking', [PesananController::class, 'tracking'])->name('tracking');
@@ -128,11 +130,14 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     });
 
     Route::resource('kategori', KategoriController::class);
-    Route::resource('produk-tahu', ProdukTahuController::class);
-    Route::resource('limbah', AdminLimbahController::class);
+    Route::resource('produk', AdminProdukController::class);
+    Route::get('/produk-tahu', [AdminProdukController::class, 'redirectTahu'])->name('produk-tahu.index');
+    Route::get('/limbah', [AdminProdukController::class, 'redirectLimbah'])->name('limbah.index');
 
     Route::get('/pesanan', [AdminPesananController::class, 'index'])->name('pesanan.index');
     Route::get('/pesanan/{pesanan}', [AdminPesananController::class, 'show'])->name('pesanan.show');
+    Route::get('/pesanan/{pesanan}/invoice', [InvoiceController::class, 'adminShow'])->name('pesanan.invoice');
+    Route::get('/pesanan/{pesanan}/invoice/pdf', [InvoiceController::class, 'adminPdf'])->name('pesanan.invoicePdf');
     Route::patch('/pesanan/{pesanan}/status', [AdminPesananController::class, 'updateStatus'])->name('pesanan.updateStatus');
     Route::post('/pesanan/{pesanan}/verifikasi', [AdminPesananController::class, 'verifikasiPembayaran'])->name('pesanan.verifikasi');
     Route::put('/pesanan/{pesanan}/batalkan', [AdminPesananController::class, 'batalkan'])->name('pesanan.batalkan');
@@ -168,6 +173,11 @@ Route::view('/faq', 'pages.faq')->name('halaman.faq');
 Route::view('/syarat-ketentuan', 'pages.snk')->name('halaman.snk');
 Route::view('/kebijakan-privasi', 'pages.privasi')->name('halaman.privasi');
 Route::view('/sitemap', 'pages.sitemap')->name('halaman.sitemap');
+
+// Signed PDF Invoice untuk unduhan langsung dari Mobile App (valid 60 menit)
+Route::get('/invoice/pdf/{pesanan}', [InvoiceController::class, 'signedPdf'])
+    ->name('invoice.signed.pdf')
+    ->middleware('signed');
 
 // Proxy route untuk media publik (/files/{path} dan /storage/{path}) dengan realpath guard & whitelist ekstensi
 Route::match(['GET', 'OPTIONS'], '/files/{path}', [\App\Http\Controllers\FileProxyController::class, 'show'])

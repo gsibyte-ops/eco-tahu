@@ -3,8 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Kategori;
-use App\Models\Limbah;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -68,8 +67,9 @@ class ProdukSeeder extends Seeder
 
         foreach ($tahu as $t) {
             self::syncSeedImage($t['gambar']);
-            ProdukTahu::create([
+            Produk::create([
                 'kategori_id' => $kategoriTahu->id,
+                'jenis'       => 'tahu',
                 'nama_produk' => $t['nama'],
                 'slug'        => Str::slug($t['nama']) . '-' . substr(md5($t['nama']), 0, 6),
                 'deskripsi'   => $t['deskripsi'],
@@ -119,9 +119,10 @@ class ProdukSeeder extends Seeder
 
         foreach ($limbah as $l) {
             self::syncSeedImage($l['gambar']);
-            Limbah::create([
+            Produk::create([
                 'kategori_id' => $kategoriLimbah->id,
-                'nama_limbah' => $l['nama'],
+                'jenis'       => 'limbah',
+                'nama_produk' => $l['nama'],
                 'slug'        => Str::slug($l['nama']) . '-' . substr(md5($l['nama']), 0, 6),
                 'deskripsi'   => $l['deskripsi'],
                 'harga'       => $l['harga'],

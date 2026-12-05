@@ -191,7 +191,7 @@
                                 <div class="space-y-1 max-w-[240px]">
                                     @foreach ($r->pesanan->detail->take(2) as $d)
                                         <div class="flex items-center gap-1.5 text-sm">
-                                            <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                            <x-icon :name="($d->jenis_produk ?? 'tahu') === 'tahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
                                             <span class="truncate" style="color: rgb(var(--text-secondary));">{{ $d->nama_item }}</span>
                                             <span class="text-xs flex-shrink-0" style="color: rgb(var(--text-muted));">×{{ $d->jumlah }}</span>
                                         </div>

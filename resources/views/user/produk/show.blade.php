@@ -25,7 +25,14 @@
         </div>
 
         <div class="glass-card p-8">
-            <span class="pill">{{ $produk->kategori->nama_kategori ?? '-' }}</span>
+            @php $isLimbah = $produk->jenis === 'limbah'; @endphp
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                      style="{{ $isLimbah ? 'background: rgb(var(--warning-soft)); color: rgb(var(--warning));' : 'background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));' }}">
+                    {{ $produk->jenis_label }}
+                </span>
+                <span class="pill">{{ $produk->kategori->nama_kategori ?? '-' }}</span>
+            </div>
 
             <h1 class="text-3xl lg:text-4xl font-extrabold tracking-tight mt-4 mb-3" style="color: rgb(var(--text-primary));">{{ $produk->nama_produk }}</h1>
 
@@ -47,11 +54,12 @@
                     </span>
                 </div>
                 <span style="color: rgb(var(--text-faint));">|</span>
-                <span class="text-sm" style="color: rgb(var(--text-secondary));">Stok: <span class="font-semibold tabular-nums" style="color: rgb(var(--text-primary));">{{ $produk->stok }}</span></span>
+                <span class="text-sm" style="color: rgb(var(--text-secondary));">Stok: <span class="font-semibold tabular-nums" style="color: rgb(var(--text-primary));">{{ $produk->stok }} {{ $produk->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span></span>
             </div>
 
             <p class="text-4xl price text-gradient-green mb-6">
                 Rp {{ number_format($produk->harga, 0, ',', '.') }}
+                <span class="text-base font-medium" style="color: rgb(var(--text-muted));">/ {{ $produk->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span>
             </p>
 
             <div class="mb-6">

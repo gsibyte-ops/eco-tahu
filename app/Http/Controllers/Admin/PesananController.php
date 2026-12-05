@@ -95,15 +95,19 @@ class PesananController extends Controller
         return [
             'id' => $p->id,
             'kode' => $p->kode_pesanan,
+            'nomor_invoice' => $p->invoice_number,
             'order_status' => $p->order_status,
             'tanggal' => $p->tanggal_order->format('d M Y, H:i'),
             'alamat' => $p->alamat_pengiriman,
             'catatan' => $p->catatan,
             'subtotal' => (int) $p->subtotal,
+            'diskon' => (int) ($p->diskon ?? 0),
             'ongkir' => (int) $p->ongkir,
+            'kode_unik' => (int) ($p->kode_unik ?? 0),
+            'nominal_asli' => $p->nominal_asli,
             'jarak_km' => (float) $p->jarak_km,
             'sisa_jarak_km' => $sisaJarakKm,
-            'total_harga' => (int) $p->total_harga,
+            'total_harga' => (int) round((float) $p->total_harga),
             'payment_method' => $p->payment_method,
             'payment_status' => $p->payment_status,
             'bank_tujuan' => $p->bank_tujuan,
@@ -151,6 +155,8 @@ class PesananController extends Controller
             'route_start_tracking' => route('admin.pesanan.startTracking', $p->id),
             'route_update_lokasi' => route('admin.pesanan.updateLokasi', $p->id),
             'route_stop_tracking' => route('admin.pesanan.stopTracking', $p->id),
+            'route_invoice' => route('admin.pesanan.invoice', $p->id),
+            'route_invoice_pdf' => route('admin.pesanan.invoicePdf', $p->id),
         ];
     }
 
@@ -291,10 +297,8 @@ class PesananController extends Controller
         ]);
 
         foreach ($pesanan->detail as $d) {
-            if ($d->item_type === 'App\\Models\\ProdukTahu') {
-                \App\Models\ProdukTahu::where('id', $d->item_id)->increment('stok', $d->jumlah);
-            } else {
-                \App\Models\Limbah::where('id', $d->item_id)->increment('stok', $d->jumlah);
+            if ($d->produk_id) {
+                \App\Models\Produk::where('id', $d->produk_id)->increment('stok', $d->jumlah);
             }
         }
 

@@ -59,7 +59,7 @@
     </a>
 
     {{-- Card Stok Produk (TANPA PERSENTASE) --}}
-    <a href="{{ route('admin.produk-tahu.index') }}" class="glass-card p-3 md:p-5 hover:-translate-y-0.5 transition flex flex-col justify-between">
+    <a href="{{ route('admin.produk.index') }}" class="glass-card p-3 md:p-5 hover:-translate-y-0.5 transition flex flex-col justify-between">
         <div class="flex items-start justify-between mb-2 md:mb-3 gap-2">
             <div class="w-9 h-9 md:w-11 md:h-11 rounded-lg md:rounded-xl flex items-center justify-center shrink-0" style="background: rgb(var(--warning-soft));">
                 <svg class="w-4 h-4 md:w-5 md:h-5" style="color: rgb(var(--warning));" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
@@ -251,7 +251,7 @@
         <div class="space-y-3">
             @forelse ($ulasanTerbaru ?? [] as $rev)
                 @php
-                    $revItemName = $rev->reviewable?->nama_produk ?? $rev->reviewable?->nama_limbah ?? 'Produk';
+                    $revItemName = $rev->produk?->nama_produk ?? 'Produk';
                 @endphp
                 <div class="p-3.5 rounded-xl" style="background: rgb(var(--bg-secondary) / 0.55); border: 1px solid rgb(var(--border-soft));">
                     <div class="flex items-start justify-between gap-2 mb-1.5">

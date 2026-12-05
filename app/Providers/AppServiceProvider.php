@@ -7,8 +7,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use App\Models\Pesanan;
 use App\Models\Refund;
-use App\Models\ProdukTahu;
-use App\Models\Limbah;
+use App\Models\Produk;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -31,8 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
             $pesananPending = Pesanan::where('order_status', 'pending')->count();
             $refundPending  = Refund::where('status_refund', 'pending')->count();
-            $stokMenipis    = ProdukTahu::where('stok', '<=', 10)->count()
-                            + Limbah::where('stok', '<=', 10)->count();
+            $stokMenipis    = Produk::where('stok', '<=', 10)->count();
 
             // Notif pesanan baru (status pending), 3 terbaru
             $notifPesanan = Pesanan::with('user')

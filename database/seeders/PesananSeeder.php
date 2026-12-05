@@ -3,10 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\DetailPesanan;
-use App\Models\Limbah;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
-use App\Models\ProdukTahu;
+use App\Models\Produk;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -16,8 +15,8 @@ class PesananSeeder extends Seeder
     public function run(): void
     {
         $pelanggan = User::where('role_id', 2)->get();
-        $produk = ProdukTahu::where('status', 'aktif')->get();
-        $limbah = Limbah::where('status', 'aktif')->get();
+        $produk = Produk::aktif()->tahu()->get();
+        $limbah = Produk::aktif()->limbah()->get();
 
         if ($pelanggan->isEmpty() || $produk->isEmpty()) {
             return;
@@ -43,23 +42,22 @@ class PesananSeeder extends Seeder
             for ($j = 0; $j < $jumlahItem; $j++) {
                 $pakaiLimbah = ($j === 1 && $limbah->isNotEmpty());
                 $produk_pilih = $pakaiLimbah ? $limbah[$i % $limbah->count()] : $produk[($i + $j) % $produk->count()];
-                $model = $pakaiLimbah ? Limbah::class : ProdukTahu::class;
-                $nama = $pakaiLimbah ? $produk_pilih->nama_limbah : $produk_pilih->nama_produk;
                 $qty = rand(1, 3);
                 $itemSubtotal = $produk_pilih->harga * $qty;
                 $subtotal += $itemSubtotal;
 
                 $items[] = [
-                    'item_type'    => $model,
-                    'item_id'      => $produk_pilih->id,
-                    'nama_item'    => $nama,
+                    'produk_id'    => $produk_pilih->id,
+                    'jenis_produk' => $produk_pilih->jenis,
+                    'nama_item'    => $produk_pilih->nama_produk,
                     'harga_satuan' => $produk_pilih->harga,
                     'jumlah'       => $qty,
                     'subtotal'     => $itemSubtotal,
                 ];
             }
 
-            $total = $subtotal + $ongkir;
+            $kodeUnik = $paymentMethod === 'Transfer' ? random_int(101, 999) : 0;
+            $total = $subtotal + $ongkir + $kodeUnik;
 
             $statusPilihan = ['selesai', 'selesai', 'dikirim', 'diproses', 'pending'];
             $orderStatus = $statusPilihan[$i % count($statusPilihan)];
@@ -73,6 +71,7 @@ class PesananSeeder extends Seeder
                 'kode_pesanan'      => $kodePesanan,
                 'subtotal'          => $subtotal,
                 'ongkir'            => $ongkir,
+                'kode_unik'         => $kodeUnik,
                 'jarak_km'          => $jarak,
                 'total_harga'       => $total,
                 'payment_method'    => $paymentMethod,
@@ -126,27 +125,25 @@ class PesananSeeder extends Seeder
                 $order = $selesaiPedidos[$idx % count($selesaiPedidos)];
                 $user = $pelanggan[$idx % $pelanggan->count()];
                 Review::create([
-                    'user_id'         => $user->id,
-                    'pesanan_id'      => $order->id,
-                    'reviewable_type' => ProdukTahu::class,
-                    'reviewable_id'   => $p->id,
-                    'rating'          => $meta[0],
-                    'komentar'        => $meta[1],
+                    'user_id'    => $user->id,
+                    'pesanan_id' => $order->id,
+                    'produk_id'  => $p->id,
+                    'rating'     => $meta[0],
+                    'komentar'   => $meta[1],
                 ]);
                 $idx++;
             }
 
             foreach ($limbah as $l) {
-                $meta = $limbahReviews[$l->nama_limbah] ?? [5, 'Kualitas olahan ampas tahu sangat baik dan bersih.'];
+                $meta = $limbahReviews[$l->nama_produk] ?? [5, 'Kualitas olahan ampas tahu sangat baik dan bersih.'];
                 $order = $selesaiPedidos[$idx % count($selesaiPedidos)];
                 $user = $pelanggan[$idx % $pelanggan->count()];
                 Review::create([
-                    'user_id'         => $user->id,
-                    'pesanan_id'      => $order->id,
-                    'reviewable_type' => Limbah::class,
-                    'reviewable_id'   => $l->id,
-                    'rating'          => $meta[0],
-                    'komentar'        => $meta[1],
+                    'user_id'    => $user->id,
+                    'pesanan_id' => $order->id,
+                    'produk_id'  => $l->id,
+                    'rating'     => $meta[0],
+                    'komentar'   => $meta[1],
                 ]);
                 $idx++;
             }

@@ -8,12 +8,10 @@
         $pesananBisaDireview = \App\Models\Pesanan::where('user_id', auth()->id())
             ->where('order_status', 'selesai')
             ->whereHas('detail', function ($q) use ($item) {
-                $q->where('item_type', get_class($item))
-                  ->where('item_id', $item->id);
+                $q->where('produk_id', $item->id);
             })
             ->whereDoesntHave('reviews', function ($q) use ($item) {
-                $q->where('reviewable_type', get_class($item))
-                  ->where('reviewable_id', $item->id);
+                $q->where('produk_id', $item->id);
             })
             ->get();
     }
@@ -96,8 +94,7 @@
 
             <form action="{{ route('user.review.store', $pesanan->id) }}" method="POST" enctype="multipart/form-data">
                 @csrf
-                <input type="hidden" name="reviewable_type" value="{{ $itemType }}">
-                <input type="hidden" name="reviewable_id" value="{{ $item->id }}">
+                <input type="hidden" name="produk_id" value="{{ $item->id }}">
                 <input type="hidden" name="rating" :value="rating">
 
                 <div class="flex flex-wrap items-center gap-1 mb-3">

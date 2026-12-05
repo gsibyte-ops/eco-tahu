@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Kategori;
-use App\Models\Limbah;
+use App\Models\Produk;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 
@@ -46,10 +46,11 @@ class LimbahSeeder extends Seeder
 
         foreach ($limbah as $l) {
             ProdukSeeder::syncSeedImage($l['gambar']);
-            Limbah::updateOrCreate(
-                ['nama_limbah' => $l['nama_limbah']],
+            Produk::updateOrCreate(
+                ['nama_produk' => $l['nama_limbah']],
                 [
                     'kategori_id' => $kategoriLimbah?->id ?? 2,
+                    'jenis'       => 'limbah',
                     'slug'        => Str::slug($l['nama_limbah']) . '-' . substr(md5($l['nama_limbah']), 0, 6),
                     'deskripsi'   => $l['deskripsi'],
                     'harga'       => $l['harga'],

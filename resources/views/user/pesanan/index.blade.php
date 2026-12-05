@@ -82,7 +82,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3" style="border-bottom: 1px solid rgb(var(--border-soft));">
                         <div class="flex items-center gap-4">
                             <div>
-                                <p class="text-xs" style="color: rgb(var(--text-muted));">Kode Pesanan</p>
+                                <p class="text-xs" style="color: rgb(var(--text-muted));">{{ $p->invoice_number }}</p>
                                 <p class="font-bold tabular-nums" style="color: rgb(var(--text-primary));">#{{ $p->kode_pesanan }}</p>
                             </div>
                             <div class="hidden sm:block">
@@ -97,7 +97,7 @@
                         <div class="flex flex-wrap gap-3 mb-4">
                             @foreach ($p->detail->take(3) as $d)
                                 <div class="glass-input flex items-center gap-2 px-3 py-1.5 text-sm">
-                                    <x-icon :name="$d->item_type === 'App\\Models\\ProdukTahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
+                                    <x-icon :name="($d->jenis_produk ?? 'tahu') === 'tahu' ? 'cube' : 'recycle'" class="w-3.5 h-3.5 shrink-0 opacity-70" />
                                     <span style="color: rgb(var(--text-primary));">{{ $d->nama_item }}</span>
                                     <span style="color: rgb(var(--text-muted));">×{{ $d->jumlah }}</span>
                                 </div>
@@ -128,7 +128,12 @@
                                     @if($p->bank_tujuan) · {{ $p->bank_tujuan }} @endif
                                     · {{ $p->jarak_km > 0 ? $p->jarak_km . ' km' : 'Ambil di Tempat' }}
                                 </p>
-                                <p class="font-bold text-lg mt-1" style="color: rgb(var(--text-primary));">Total: <span class="price text-gradient-green">Rp {{ number_format($p->total_harga, 0, ',', '.') }}</span></p>
+                                <p class="font-bold text-lg mt-1" style="color: rgb(var(--text-primary));">
+                                    Total: <span class="price text-gradient-green tabular-nums">Rp {{ number_format($p->total_harga, 0, ',', '.') }}</span>
+                                    @if (($p->kode_unik ?? 0) > 0)
+                                        <span class="ml-1.5 inline-block text-[10px] font-bold px-2 py-0.5 rounded-md align-middle" style="background: rgb(var(--info-soft)); color: rgb(var(--info));">Kode Unik +{{ $p->kode_unik }}</span>
+                                    @endif
+                                </p>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 @if ($p->order_status === 'selesai')
@@ -152,6 +157,11 @@
                                         Batalkan
                                     </button>
                                 @endif
+                                <a href="{{ route('user.pesanan.invoice', $p->kode_pesanan) }}"
+                                   class="glass-btn px-3.5 py-2 inline-flex items-center gap-1.5 text-xs font-semibold" style="color: rgb(var(--brand-strong)); border-color: rgb(var(--brand) / 0.3);">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    Invoice
+                                </a>
                                 <a href="{{ route('user.pesanan.show', $p->kode_pesanan) }}"
                                    class="btn-primary !py-2 !px-4 !text-xs">
                                     Lihat Detail

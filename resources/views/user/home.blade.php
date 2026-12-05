@@ -179,7 +179,7 @@
         @endphp
         <div class="grid {{ $kategoriGridClass }} gap-4 sm:gap-6">
             @forelse ($kategori as $i => $k)
-                @php $isLimbah = strtolower(trim($k->tipe ?? '')) === 'limbah' || str_contains(strtolower($k->nama_kategori ?? ''), 'limbah'); $iconName = $isLimbah ? $iconLimbah[$i % count($iconLimbah)] : $iconProduk[$i % count($iconProduk)]; $count = $isLimbah ? $k->limbah_count : $k->produk_tahu_count; $route = $isLimbah ? route('user.limbah.index', ['kategori' => $k->id]) : route('user.produk.index', ['kategori' => $k->id]); @endphp
+                @php $isLimbah = strtolower(trim($k->tipe ?? '')) === 'limbah' || str_contains(strtolower($k->nama_kategori ?? ''), 'limbah'); $iconName = $isLimbah ? $iconLimbah[$i % count($iconLimbah)] : $iconProduk[$i % count($iconProduk)]; $count = $isLimbah ? $k->limbah_count : $k->produk_tahu_count; $route = route('user.produk.index', ['jenis' => $isLimbah ? 'limbah' : 'tahu', 'kategori' => $k->id]); @endphp
                 <a href="{{ $route }}" class="category-card group relative flex flex-col items-center justify-center p-6 sm:p-10 rounded-2xl transition overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border-soft));">
                     <div class="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition duration-500" style="background: radial-gradient(circle at 50% 0%, {{ $isLimbah ? 'rgb(var(--accent) / 0.20)' : 'rgb(var(--brand) / 0.20)' }} 0%, transparent 70%);"></div>
                     <div class="relative z-10 w-16 h-16 sm:w-24 sm:h-24 mb-4 sm:mb-6 rounded-2xl flex items-center justify-center text-white transition duration-500 group-hover:scale-110 group-hover:-rotate-6" style="background: {{ $isLimbah ? 'var(--gradient-accent)' : 'var(--gradient-brand)' }}; box-shadow: 0 8px 24px {{ $isLimbah ? 'rgb(var(--accent) / 0.4)' : 'rgb(var(--brand) / 0.4)' }};"><x-icon :name="$iconName" class="w-8 h-8 sm:w-11 sm:h-11" /></div>
@@ -284,7 +284,7 @@
                 <h3 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white mb-4 sm:mb-6 leading-tight tracking-tight">Setiap Tahu yang Kami Produksi<br>Juga Bernilai untuk Bumi</h3>
                 <p class="text-base sm:text-lg text-white/90 mb-8 sm:mb-10 text-pretty max-w-lg">Ampas tahu yang biasanya terbuang, kami olah menjadi produk bernilai seperti pakan ternak, pupuk organik, dan olahan pangan. Dukung sirkular ekonomi bersama kami.</p>
                 <div class="flex flex-wrap gap-3 sm:gap-4">
-                    <a href="{{ route('user.limbah.index') }}" class="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-4 bg-white font-bold rounded-xl sm:rounded-2xl hover:bg-amber-50 transition whitespace-nowrap shadow-lg text-sm sm:text-base" style="color: rgb(var(--brand-hover));">Lihat Produk Limbah <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg></a>
+                    <a href="{{ route('user.produk.index', ['jenis' => 'limbah']) }}" class="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-4 bg-white font-bold rounded-xl sm:rounded-2xl hover:bg-amber-50 transition whitespace-nowrap shadow-lg text-sm sm:text-base" style="color: rgb(var(--brand-hover));">Lihat Produk Limbah <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg></a>
                     <a href="{{ route('user.edukasi.index') }}" class="inline-flex items-center gap-2 px-6 sm:px-8 py-3 sm:py-4 bg-white/20 hover:bg-white/30 backdrop-blur-md text-white font-bold rounded-xl sm:rounded-2xl transition whitespace-nowrap border border-white/30 text-sm sm:text-base">Baca Edukasi</a>
                 </div>
             </div>
@@ -306,7 +306,7 @@
                 <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-2 sm:mb-4" style="color: rgb(var(--text-primary));">Ampas Tahu Bermanfaat</h2>
                 <p class="text-base sm:text-lg" style="color: rgb(var(--text-secondary));">Kami mengubah limbah ampas tahu menjadi produk bernilai.</p>
             </div>
-            <a href="{{ route('user.limbah.index') }}" class="hidden sm:inline-flex items-center justify-center gap-2 text-sm font-semibold shrink-0 transition py-2.5 px-5 rounded-full" style="color: rgb(var(--accent-hover)); background: rgb(var(--accent-soft));">Lihat Semua <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg></a>
+            <a href="{{ route('user.produk.index', ['jenis' => 'limbah']) }}" class="hidden sm:inline-flex items-center justify-center gap-2 text-sm font-semibold shrink-0 transition py-2.5 px-5 rounded-full" style="color: rgb(var(--accent-hover)); background: rgb(var(--accent-soft));">Lihat Semua <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg></a>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -315,7 +315,7 @@
                 <div class="limbah-card group relative flex flex-col rounded-2xl overflow-hidden transition" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border-soft)); box-shadow: var(--shadow-sm);">
                     <div class="block relative overflow-hidden aspect-square">
                         <div class="w-full h-full flex items-center justify-center relative" style="background: rgb(var(--bg-secondary)); color: rgb(var(--text-muted));">
-                            @if ($l->gambar) <img src="{{ asset('storage/' . $l->gambar) }}" alt="{{ $l->nama_limbah }}" class="w-full h-full object-cover transition duration-500 group-hover:scale-110"> @else <x-icon name="recycle" class="w-12 h-12 sm:w-14 sm:h-14 opacity-40" /> @endif
+                            @if ($l->gambar) <img src="{{ $l->gambar_url }}" alt="{{ $l->nama_produk }}" class="w-full h-full object-cover transition duration-500 group-hover:scale-110"> @else <x-icon name="recycle" class="w-12 h-12 sm:w-14 sm:h-14 opacity-40" /> @endif
                             @if ($i === 0 && $reviewCount > 0)
                                 <span class="absolute top-2 left-2 sm:top-3 sm:left-3 text-[10px] font-extrabold tracking-wider uppercase text-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full inline-flex items-center gap-1" style="background: var(--gradient-brand); box-shadow: 0 4px 12px rgb(var(--brand) / 0.4);"><x-icon name="leaf" class="w-3 h-3" /> Populer</span>
                             @endif
@@ -324,7 +324,7 @@
                     <div class="p-3 sm:p-5 flex flex-col flex-1 min-w-0">
                         <span class="pill-accent text-[10px] self-start mb-2">{{ $l->kategori->nama_kategori ?? 'Limbah' }}</span>
                         <h3 class="font-bold text-sm sm:text-base leading-snug line-clamp-2 min-h-[44px] sm:min-h-[48px] mb-2 tracking-tight" style="color: rgb(var(--text-primary));">
-                            <a href="{{ route('user.limbah.show', $l->slug) }}" class="after:absolute after:inset-0 after:z-[1] focus:outline-none">{{ $l->nama_limbah }}</a>
+                            <a href="{{ route('user.produk.show', $l->slug) }}" class="after:absolute after:inset-0 after:z-[1] focus:outline-none">{{ $l->nama_produk }}</a>
                         </h3>
                         <div class="flex flex-wrap items-center gap-1 text-xs mb-2">
                             @for ($j = 1; $j <= 5; $j++) <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 {{ $j <= round($avgRating) ? 'text-amber-400 fill-current' : 'fill-current' }}" style="{{ $j > round($avgRating) ? 'color: rgb(var(--text-faint))' : '' }}" viewBox="0 0 20 20"><path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/></svg> @endfor
@@ -366,7 +366,7 @@
         </div>
 
         <div class="mt-8 text-center sm:hidden">
-            <a href="{{ route('user.limbah.index') }}" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold transition" style="color: rgb(var(--accent-hover)); background: rgb(var(--accent-soft));">
+            <a href="{{ route('user.produk.index', ['jenis' => 'limbah']) }}" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold transition" style="color: rgb(var(--accent-hover)); background: rgb(var(--accent-soft));">
                 Lihat Semua Limbah
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
             </a>
@@ -401,7 +401,7 @@
                     @foreach ($group as $i => $r)
                         @php
                             $warna = $warnaAvatar[$i % count($warnaAvatar)];
-                            $itemName = $r->reviewable->nama_produk ?? $r->reviewable->nama_limbah ?? null;
+                            $itemName = $r->produk?->nama_produk ?? null;
                         @endphp
                         <div class="w-[310px] sm:w-[360px] shrink-0 flex flex-col testimoni-card p-6 sm:p-8 rounded-2xl transition relative overflow-hidden" @if($loopIdx === 1) aria-hidden="true" @endif style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border-soft)); box-shadow: var(--shadow-sm);">
                             <div class="absolute top-3 right-4 text-6xl sm:text-7xl leading-none font-serif opacity-[0.06]" style="color: rgb(var(--brand));">"</div>

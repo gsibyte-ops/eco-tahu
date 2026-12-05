@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\URL;
 
 class Pesanan extends Model
 {
@@ -11,9 +12,11 @@ class Pesanan extends Model
     protected $fillable = [
         'user_id',
         'kode_pesanan',
+        'nomor_invoice',
         'subtotal',
         'diskon',
         'ongkir',
+        'kode_unik',
         'jarak_km',
         'lat_tujuan',
         'lng_tujuan',
@@ -40,7 +43,7 @@ class Pesanan extends Model
         'expired_at',
     ];
 
-    protected $appends = ['status_kurir_label'];
+    protected $appends = ['status_kurir_label', 'nominal_asli', 'invoice_number'];
 
     protected $casts = [
         'tanggal_order'     => 'datetime',
@@ -48,6 +51,7 @@ class Pesanan extends Model
         'estimasi_tiba'     => 'datetime',
         'lokasi_updated_at' => 'datetime',
         'estimasi_menit'    => 'integer',
+        'kode_unik'         => 'integer',
         'diskon'            => 'float',
         'jarak_km'          => 'float',
         'lat_tujuan'        => 'float',
@@ -55,8 +59,83 @@ class Pesanan extends Model
         'lat_kurir'         => 'float',
         'lng_kurir'         => 'float',
         'pakai_pin'         => 'boolean',
-        'total_harga'       => 'float', // TAMBAHAN: Biar jadi angka
+        'total_harga'       => 'float',
     ];
+
+    protected static function booted(): void
+    {
+        static::created(function (self $pesanan) {
+            if (empty($pesanan->nomor_invoice)) {
+                $ym = ($pesanan->tanggal_order ?? now())->format('Ym');
+                $invoiceNo = sprintf('INV/ET/%s/%05d', $ym, (int) $pesanan->id);
+                $pesanan->forceFill(['nomor_invoice' => $invoiceNo])->saveQuietly();
+            }
+        });
+    }
+
+    /**
+     * Generate 3-digit unique payment code (Flip-style: 101-999)
+     * that does not collide with any active pending Transfer order.
+     */
+    public static function generateKodeUnik(int $baseTotal): int
+    {
+        $activePending = self::where('payment_method', 'Transfer')
+            ->where('payment_status', 'pending')
+            ->where('order_status', 'pending')
+            ->where(function ($q) {
+                $q->whereNull('expired_at')->orWhere('expired_at', '>', now());
+            })
+            ->get(['kode_unik', 'total_harga']);
+
+        $usedTotals = [];
+        $usedCodes = [];
+        foreach ($activePending as $row) {
+            $usedTotals[(int) round((float) $row->total_harga)] = true;
+            if ((int) $row->kode_unik > 0) {
+                $usedCodes[(int) $row->kode_unik] = true;
+            }
+        }
+
+        // Prioritaskan kode 101-999 yang benar-benar unik baik kodenya maupun nominal total akhirnya
+        for ($attempt = 0; $attempt < 150; $attempt++) {
+            $code = random_int(101, 999);
+            if (!isset($usedCodes[$code]) && !isset($usedTotals[$baseTotal + $code])) {
+                return $code;
+            }
+        }
+
+        // Fallback deterministik: cari slot pertama yang total akhirnya belum dipakai
+        for ($code = 101; $code <= 999; $code++) {
+            if (!isset($usedTotals[$baseTotal + $code])) {
+                return $code;
+            }
+        }
+
+        return random_int(101, 999);
+    }
+
+    public function getNominalAsliAttribute(): int
+    {
+        return max(0, (int) round((float) $this->total_harga) - (int) ($this->kode_unik ?? 0));
+    }
+
+    public function getInvoiceNumberAttribute(): string
+    {
+        if (!empty($this->nomor_invoice)) {
+            return (string) $this->nomor_invoice;
+        }
+        $ym = ($this->tanggal_order ?? $this->created_at ?? now())->format('Ym');
+        return sprintf('INV/ET/%s/%05d', $ym, (int) $this->id);
+    }
+
+    public function getSignedInvoicePdfUrl(int $minutes = 60): string
+    {
+        return URL::temporarySignedRoute(
+            'invoice.signed.pdf',
+            now()->addMinutes($minutes),
+            ['pesanan' => $this->id]
+        );
+    }
 
     public function user()
     {
