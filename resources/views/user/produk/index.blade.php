@@ -2,20 +2,33 @@
 @section('title', 'Katalog Produk')
 
 @section('content')
+@php $isLimbahTab = $jenis === 'limbah'; @endphp
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
 
     <nav class="glass-card inline-flex items-center px-4 py-2 mb-6 text-xs sm:text-sm" style="color: rgb(var(--text-secondary));">
-        <a href="{{ route('home') }}" class="hover:text-emerald-500 transition">Beranda</a>
-        <span class="mx-2" style="color: rgb(var(--brand));">/</span>
+        <a href="{{ route('home') }}" class="{{ $isLimbahTab ? 'hover:text-amber-500' : 'hover:text-emerald-500' }} transition">Beranda</a>
+        <span class="mx-2" style="color: rgb(var({{ $isLimbahTab ? '--accent' : '--brand' }}));">/</span>
         <span class="font-medium" style="color: rgb(var(--text-primary));">
-            @if ($jenis === 'tahu') Olahan Tahu @elseif ($jenis === 'limbah') Produk Limbah @else Katalog Produk @endif
+            @if ($jenis === 'tahu') Produk Tahu @elseif ($jenis === 'limbah') Produk Limbah @else Katalog Produk @endif
         </span>
     </nav>
+
+    @if ($isLimbahTab)
+        <div class="glass-amber rounded-xl sm:rounded-2xl p-3 sm:p-5 mb-6 flex items-start gap-3 sm:gap-4">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: rgb(var(--accent) / 0.16); color: rgb(var(--accent));">
+                <x-icon name="recycle" class="w-5 h-5" />
+            </div>
+            <div>
+                <p class="text-xs sm:text-sm font-bold" style="color: rgb(var(--text-primary));">Dukung Ekonomi Sirkular Zero-Waste</p>
+                <p class="text-[11px] sm:text-sm leading-relaxed mt-0.5" style="color: rgb(var(--text-secondary));">Membeli ampas tahu = ikut mengurangi limbah industri &amp; mendukung ekonomi sirkular. Cocok untuk pakan ternak, pupuk, dan olahan pangan.</p>
+            </div>
+        </div>
+    @endif
 
     <div class="mb-6 sm:mb-8">
         <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight" style="color: rgb(var(--text-primary));">
             @if ($jenis === 'tahu')
-                Katalog Olahan Tahu
+                Katalog Produk Tahu
             @elseif ($jenis === 'limbah')
                 Katalog Produk Limbah
             @else
@@ -23,10 +36,14 @@
             @endif
         </h1>
         <p class="mt-1 sm:mt-2 text-xs sm:text-base" style="color: rgb(var(--text-secondary));">
-            Temukan berbagai olahan tahu segar berkualitas tinggi dan produk limbah ramah lingkungan dalam satu katalog terpadu.
+            @if ($isLimbahTab)
+                Produk limbah ampas tahu bernilai tinggi, ramah lingkungan, dan ekonomis.
+            @else
+                Temukan berbagai produk tahu segar berkualitas tinggi dan produk limbah ramah lingkungan dalam satu katalog terpadu.
+            @endif
         </p>
 
-        {{-- TAB FILTER JENIS PRODUK (SEMUA | OLAHAN TAHU | PRODUK LIMBAH) --}}
+        {{-- TAB FILTER JENIS PRODUK (SEMUA | PRODUK TAHU | PRODUK LIMBAH) --}}
         <div class="flex flex-wrap items-center gap-2 mt-4">
             <a href="{{ route('user.produk.index', array_filter(['q' => request('q'), 'sort' => request('sort')])) }}"
                class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition {{ $jenis === '' ? 'text-white shadow-md' : 'glass-card hover:opacity-90' }}"
@@ -36,11 +53,11 @@
             <a href="{{ route('user.produk.index', array_filter(['jenis' => 'tahu', 'q' => request('q'), 'sort' => request('sort')])) }}"
                class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition {{ $jenis === 'tahu' ? 'text-white shadow-md' : 'glass-card hover:opacity-90' }}"
                style="{{ $jenis === 'tahu' ? 'background: var(--gradient-brand);' : 'color: rgb(var(--text-secondary));' }}">
-                Olahan Tahu <span class="opacity-80 font-semibold">({{ $counts['tahu'] }})</span>
+                Produk Tahu <span class="opacity-80 font-semibold">({{ $counts['tahu'] }})</span>
             </a>
             <a href="{{ route('user.produk.index', array_filter(['jenis' => 'limbah', 'q' => request('q'), 'sort' => request('sort')])) }}"
                class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition {{ $jenis === 'limbah' ? 'text-white shadow-md' : 'glass-card hover:opacity-90' }}"
-               style="{{ $jenis === 'limbah' ? 'background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);' : 'color: rgb(var(--text-secondary));' }}">
+               style="{{ $jenis === 'limbah' ? 'background: var(--gradient-accent);' : 'color: rgb(var(--text-secondary));' }}">
                 Produk Limbah <span class="opacity-80 font-semibold">({{ $counts['limbah'] }})</span>
             </a>
         </div>
@@ -61,9 +78,9 @@
                     <x-live-search-input
                         name="q"
                         :value="request('q', '')"
-                        scope="produk"
-                        placeholder="Cari tahu atau ampas..."
-                        accent="emerald" />
+                        :scope="$isLimbahTab ? 'limbah' : 'produk'"
+                        :placeholder="$isLimbahTab ? 'Cari ampas tahu...' : 'Cari tahu atau ampas...'"
+                        :accent="$isLimbahTab ? 'amber' : 'emerald'" />
                 </div>
 
                 @if ($kategori->count() > 0)
@@ -76,7 +93,7 @@
                     <input type="hidden" name="kategori" x-model="selected">
                     <div x-show="open" x-cloak x-transition.origin.top class="absolute z-20 w-full mt-1 rounded-xl shadow-lg overflow-hidden max-h-56 overflow-y-auto" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border-soft));">
                         <template x-for="option in options" :key="option.id">
-                            <button type="button" @click="selected = option.id; open = false" class="w-full text-left px-4 py-2 text-xs sm:text-sm transition hover:bg-emerald-500/10" :class="selected == option.id ? 'bg-emerald-500/10 font-bold' : ''" :style="selected == option.id ? 'color: rgb(var(--brand-hover));' : 'color: rgb(var(--text-secondary));'">
+                            <button type="button" @click="selected = option.id; open = false" class="w-full text-left px-4 py-2 text-xs sm:text-sm transition {{ $isLimbahTab ? 'hover:bg-amber-500/10' : 'hover:bg-emerald-500/10' }}" :class="selected == option.id ? '{{ $isLimbahTab ? 'bg-amber-500/10' : 'bg-emerald-500/10' }} font-bold' : ''" :style="selected == option.id ? 'color: rgb(var({{ $isLimbahTab ? '--accent-hover' : '--brand-hover' }}));' : 'color: rgb(var(--text-secondary));'">
                                 <span x-text="option.name"></span>
                             </button>
                         </template>
@@ -93,13 +110,13 @@
                     <input type="hidden" name="sort" x-model="selected">
                     <div x-show="open" x-cloak x-transition.origin.top class="absolute z-20 w-full mt-1 rounded-xl shadow-lg overflow-hidden" style="background: rgb(var(--surface)); border: 1px solid rgb(var(--border-soft));">
                         <template x-for="option in options" :key="option.id">
-                            <button type="button" @click="selected = option.id; open = false" class="w-full text-left px-4 py-2 text-xs sm:text-sm transition hover:bg-emerald-500/10" :class="selected == option.id ? 'bg-emerald-500/10 font-bold' : ''" :style="selected == option.id ? 'color: rgb(var(--brand-hover));' : 'color: rgb(var(--text-secondary));'">
+                            <button type="button" @click="selected = option.id; open = false" class="w-full text-left px-4 py-2 text-xs sm:text-sm transition {{ $isLimbahTab ? 'hover:bg-amber-500/10' : 'hover:bg-emerald-500/10' }}" :class="selected == option.id ? '{{ $isLimbahTab ? 'bg-amber-500/10' : 'bg-emerald-500/10' }} font-bold' : ''" :style="selected == option.id ? 'color: rgb(var({{ $isLimbahTab ? '--accent-hover' : '--brand-hover' }}));' : 'color: rgb(var(--text-secondary));'">
                                 <span x-text="option.name"></span>
                             </button>
                         </template>
                     </div>
                 </div>
-                <button type="submit" class="glass-btn-primary w-full py-2 text-xs sm:text-sm mt-2">Terapkan Filter</button>
+                <button type="submit" class="{{ $isLimbahTab ? 'glass-btn-amber' : 'glass-btn-primary' }} w-full py-2 text-xs sm:text-sm mt-2">Terapkan Filter</button>
             </form>
         </aside>
 
@@ -112,7 +129,7 @@
                 <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
                     @foreach ($produk as $p)
                         @php $isLimbah = $p->jenis === 'limbah'; @endphp
-                        <div class="surface product-card relative group flex flex-col rounded-xl sm:rounded-2xl overflow-hidden transition">
+                        <div class="surface {{ $isLimbah ? 'limbah-card' : 'product-card' }} relative group flex flex-col rounded-xl sm:rounded-2xl overflow-hidden transition">
                             <a href="{{ route('user.produk.show', $p->slug) }}" class="block relative overflow-hidden aspect-square">
                                 <div class="w-full h-full flex items-center justify-center" style="background: rgb(var(--bg-secondary));">
                                     @if ($p->gambar)
@@ -128,7 +145,7 @@
                             </a>
 
                             <div class="p-2.5 sm:p-4 flex flex-col flex-1">
-                                <span class="pill text-[8px] sm:text-[10px] self-start mb-1.5">{{ $p->kategori->nama_kategori ?? '-' }}</span>
+                                <span class="{{ $isLimbah ? 'pill-accent' : 'pill' }} text-[8px] sm:text-[10px] self-start mb-1.5">{{ $p->kategori->nama_kategori ?? '-' }}</span>
                                 <h3 class="font-bold text-[15px] sm:text-base leading-snug line-clamp-2 min-h-[42px] sm:min-h-[48px] mb-1.5 text-left" style="color: rgb(var(--text-primary));">
                                     <a href="{{ route('user.produk.show', $p->slug) }}" class="after:absolute after:inset-0 after:z-[1] focus:outline-none">{{ $p->nama_produk }}</a>
                                 </h3>
@@ -145,7 +162,8 @@
 
                                 <div class="mb-1.5">
                                     @if (($p->stok ?? 0) > 0)
-                                        <span class="inline-flex items-center text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md tabular-nums" style="background: rgb(var(--brand-soft) / 0.65); color: rgb(var(--brand-strong));">
+                                        <span class="inline-flex items-center text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-md tabular-nums"
+                                              style="{{ $isLimbah ? 'background: rgb(var(--warning-soft)); color: rgb(var(--warning));' : 'background: rgb(var(--brand-soft) / 0.65); color: rgb(var(--brand-strong));' }}">
                                             Stok: {{ $p->stok }} {{ $p->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}
                                         </span>
                                     @else
@@ -155,23 +173,23 @@
                                     @endif
                                 </div>
 
-                                <p class="text-left text-base sm:text-lg price mb-2 mt-auto">
+                                <p class="text-left text-base sm:text-lg price mb-2 mt-auto" @if($isLimbah) style="color: rgb(var(--accent));" @endif>
                                     Rp {{ number_format($p->harga, 0, ',', '.') }}
                                     <span class="text-[9px] sm:text-xs font-normal" style="color: rgb(var(--text-muted));">/ {{ $p->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span>
                                 </p>
 
                                 @if(auth()->check() && auth()->user()->isAdmin())
-                                    <button type="button" onclick="window.showAdminNotif()" class="btn-primary relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 opacity-80 py-1.5 sm:py-2">
+                                    <button type="button" onclick="window.showAdminNotif()" class="{{ $isLimbah ? 'glass-btn-amber' : 'btn-primary' }} relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 opacity-80 py-1.5 sm:py-2">
                                         <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                                         Tambah
                                     </button>
                                 @elseif(auth()->check())
-                                    <button type="button" onclick="window.addToCart('{{ $isLimbah ? 'limbah' : 'produk' }}', {{ $p->id }})" class="btn-primary relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 py-1.5 sm:py-2">
+                                    <button type="button" onclick="window.addToCart('{{ $isLimbah ? 'limbah' : 'produk' }}', {{ $p->id }})" class="{{ $isLimbah ? 'glass-btn-amber' : 'btn-primary' }} relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 py-1.5 sm:py-2">
                                         <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                                         Tambah
                                     </button>
                                 @else
-                                    <a href="{{ route('login') }}" class="btn-primary relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 py-1.5 sm:py-2">
+                                    <a href="{{ route('login') }}" class="{{ $isLimbah ? 'glass-btn-amber' : 'btn-primary' }} relative z-10 w-full !text-[10px] sm:!text-xs flex items-center justify-center gap-1 py-1.5 sm:py-2">
                                         <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                                         Tambah
                                     </a>

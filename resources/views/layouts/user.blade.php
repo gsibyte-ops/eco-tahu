@@ -440,7 +440,7 @@
                 <ul class="space-y-2.5 text-sm">
                     <li><a href="{{ route('home') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Beranda</a></li>
                     <li><a href="{{ route('user.produk.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Katalog Produk</a></li>
-                    <li><a href="{{ route('user.produk.index', ['jenis' => 'tahu']) }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Olahan Tahu</a></li>
+                    <li><a href="{{ route('user.produk.index', ['jenis' => 'tahu']) }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Produk Tahu</a></li>
                     <li><a href="{{ route('user.produk.index', ['jenis' => 'limbah']) }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Produk Limbah</a></li>
                     <li><a href="{{ route('user.resep.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Resep</a></li>
                     <li><a href="{{ route('user.edukasi.index') }}" class="inline-block transition hover:text-emerald-600" style="color: rgb(var(--text-secondary));">Edukasi</a></li>

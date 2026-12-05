@@ -240,7 +240,7 @@
                     <td>
                         <div class="strong">{{ $d->nama_item }}</div>
                         <span class="{{ $isLimbah ? 'badge-limbah' : 'badge-tahu' }}">
-                            {{ $isLimbah ? 'Produk Limbah' : 'Olahan Tahu' }}
+                            {{ $isLimbah ? 'Produk Limbah' : 'Produk Tahu' }}
                         </span>
                     </td>
                     <td class="text-right">Rp {{ number_format($d->harga_satuan, 0, ',', '.') }}</td>

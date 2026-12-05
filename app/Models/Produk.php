@@ -60,7 +60,7 @@ class Produk extends Model
 
     public function getJenisLabelAttribute(): string
     {
-        return $this->jenis === 'limbah' ? 'Produk Limbah' : 'Olahan Tahu';
+        return $this->jenis === 'limbah' ? 'Produk Limbah' : 'Produk Tahu';
     }
 
     public function getNamaLimbahAttribute(): string

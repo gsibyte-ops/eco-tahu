@@ -138,7 +138,7 @@
                                     <td class="px-4 py-3">
                                         <p class="font-semibold text-slate-900">{{ $d->nama_item }}</p>
                                         <span class="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded {{ $isLimbah ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' }}">
-                                            {{ $isLimbah ? 'Produk Limbah' : 'Olahan Tahu' }}
+                                            {{ $isLimbah ? 'Produk Limbah' : 'Produk Tahu' }}
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-right text-slate-600 tabular-nums">Rp {{ number_format($d->harga_satuan, 0, ',', '.') }}</td>

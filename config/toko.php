@@ -33,11 +33,11 @@ return [
     |--------------------------------------------------------------------------
     */
     'mobile_app' => [
-        'version'       => 'v1.3.0',
+        'version'       => 'v1.3.1',
         'releases_url'  => 'https://github.com/gsibyte-ops/eco-tahu-mobile/releases/latest',
-        'apk_arm64_url' => 'https://github.com/gsibyte-ops/eco-tahu-mobile/releases/download/v1.3.0/EcoTahu-v1.3.0-arm64-v8a.apk',
+        'apk_arm64_url' => 'https://github.com/gsibyte-ops/eco-tahu-mobile/releases/download/v1.3.1/EcoTahu-v1.3.1-arm64-v8a.apk',
         'apk_arm64_mb'  => '24.6 MB',
-        'apk_arm32_url' => 'https://github.com/gsibyte-ops/eco-tahu-mobile/releases/download/v1.3.0/EcoTahu-v1.3.0-armeabi-v7a.apk',
+        'apk_arm32_url' => 'https://github.com/gsibyte-ops/eco-tahu-mobile/releases/download/v1.3.1/EcoTahu-v1.3.1-armeabi-v7a.apk',
         'apk_arm32_mb'  => '22.5 MB',
     ],
 

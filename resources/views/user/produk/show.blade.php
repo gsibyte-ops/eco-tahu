@@ -2,13 +2,14 @@
 @section('title', $produk->nama_produk)
 
 @section('content')
+@php $isLimbah = $produk->jenis === 'limbah'; @endphp
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
 
     <nav class="glass-card inline-flex items-center px-4 py-2 mb-6 text-sm" style="color: rgb(var(--text-secondary));">
-        <a href="{{ route('home') }}" class="hover:text-emerald-500 transition">Beranda</a>
-        <span class="mx-2" style="color: rgb(var(--brand));">/</span>
-        <a href="{{ route('user.produk.index') }}" class="hover:text-emerald-500 transition">Produk</a>
-        <span class="mx-2" style="color: rgb(var(--brand));">/</span>
+        <a href="{{ route('home') }}" class="{{ $isLimbah ? 'hover:text-amber-500' : 'hover:text-emerald-500' }} transition">Beranda</a>
+        <span class="mx-2" style="color: rgb(var({{ $isLimbah ? '--accent' : '--brand' }}));">/</span>
+        <a href="{{ route('user.produk.index', ['jenis' => $produk->jenis]) }}" class="{{ $isLimbah ? 'hover:text-amber-500' : 'hover:text-emerald-500' }} transition">{{ $produk->jenis_label }}</a>
+        <span class="mx-2" style="color: rgb(var({{ $isLimbah ? '--accent' : '--brand' }}));">/</span>
         <span class="font-medium" style="color: rgb(var(--text-primary));">{{ Str::limit($produk->nama_produk, 40) }}</span>
     </nav>
 
@@ -19,19 +20,18 @@
                     <img src="{{ asset('storage/' . $produk->gambar) }}" alt="{{ $produk->nama_produk }}"
                          class="w-full h-full object-cover rounded-2xl">
                 @else
-                    <div class="w-full h-full flex items-center justify-center" style="color: rgb(var(--text-muted));"><x-icon name="cube" class="w-24 h-24 opacity-40" /></div>
+                    <div class="w-full h-full flex items-center justify-center" style="color: rgb(var(--text-muted));"><x-icon :name="$isLimbah ? 'recycle' : 'cube'" class="w-24 h-24 opacity-40" /></div>
                 @endif
             </div>
         </div>
 
         <div class="glass-card p-8">
-            @php $isLimbah = $produk->jenis === 'limbah'; @endphp
             <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1 rounded-full text-[11px] font-bold"
                       style="{{ $isLimbah ? 'background: rgb(var(--warning-soft)); color: rgb(var(--warning));' : 'background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));' }}">
                     {{ $produk->jenis_label }}
                 </span>
-                <span class="pill">{{ $produk->kategori->nama_kategori ?? '-' }}</span>
+                <span class="{{ $isLimbah ? 'pill-accent' : 'pill' }}">{{ $produk->kategori->nama_kategori ?? '-' }}</span>
             </div>
 
             <h1 class="text-3xl lg:text-4xl font-extrabold tracking-tight mt-4 mb-3" style="color: rgb(var(--text-primary));">{{ $produk->nama_produk }}</h1>
@@ -57,14 +57,14 @@
                 <span class="text-sm" style="color: rgb(var(--text-secondary));">Stok: <span class="font-semibold tabular-nums" style="color: rgb(var(--text-primary));">{{ $produk->stok }} {{ $produk->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span></span>
             </div>
 
-            <p class="text-4xl price text-gradient-green mb-6">
+            <p class="text-4xl price {{ $isLimbah ? 'text-gradient-accent' : 'text-gradient-green' }} mb-6">
                 Rp {{ number_format($produk->harga, 0, ',', '.') }}
-                <span class="text-base font-medium" style="color: rgb(var(--text-muted));">/ {{ $produk->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span>
+                <span class="text-base font-medium" style="color: rgb(var(--text-muted)); -webkit-text-fill-color: rgb(var(--text-muted));">/ {{ $produk->satuan ?: ($isLimbah ? 'kg' : 'pcs') }}</span>
             </p>
 
             <div class="mb-6">
                 <h3 class="font-semibold mb-2" style="color: rgb(var(--text-primary));">Deskripsi Produk</h3>
-                <p class="leading-relaxed" style="color: rgb(var(--text-secondary));">{{ $produk->deskripsi ?? 'Tahu premium berkualitas tinggi, dibuat dari kedelai pilihan.' }}</p>
+                <p class="leading-relaxed" style="color: rgb(var(--text-secondary));">{{ $produk->deskripsi ?? ($isLimbah ? 'Produk limbah ampas tahu bernilai tinggi, ramah lingkungan, dan ekonomis.' : 'Tahu premium berkualitas tinggi, dibuat dari kedelai pilihan.') }}</p>
             </div>
 
             {{-- FIX: Cek Login untuk Tombol Keranjang --}}
@@ -118,16 +118,16 @@
                     </div>
 
                     <button type="button"
-                            @click="if (maxStok > 0) addToCartQty('produk', {{ $produk->id }}, syncQty())"
+                            @click="if (maxStok > 0) addToCartQty('{{ $isLimbah ? 'limbah' : 'produk' }}', {{ $produk->id }}, syncQty())"
                             :disabled="maxStok <= 0"
-                            class="btn-primary flex-1 min-w-[200px] py-3 disabled:opacity-50 disabled:cursor-not-allowed">
+                            class="{{ $isLimbah ? 'glass-btn-amber' : 'btn-primary' }} flex-1 min-w-[200px] py-3 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                         <span>{{ $produk->stok > 0 ? 'Tambah ke Keranjang' : 'Stok Habis' }}</span>
                     </button>
                 </div>
             @else
                 <div class="flex flex-wrap gap-3 mb-6">
-                    <a href="{{ route('login') }}" class="btn-primary flex-1 min-w-[200px] py-3 flex items-center justify-center gap-2">
+                    <a href="{{ route('login') }}" class="{{ $isLimbah ? 'glass-btn-amber' : 'btn-primary' }} flex-1 min-w-[200px] py-3 flex items-center justify-center gap-2">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/></svg>
                         Login untuk Membeli
                     </a>
@@ -136,15 +136,15 @@
 
             <div class="grid grid-cols-3 gap-3 pt-6" style="border-top: 1px solid rgb(var(--border-soft));">
                 <div class="glass rounded-xl p-3 text-center flex flex-col justify-center items-center">
-                    <x-icon name="truck" class="w-6 h-6 mb-1.5" style="color: rgb(var(--brand));" />
+                    <x-icon name="truck" class="w-6 h-6 mb-1.5" style="color: rgb(var({{ $isLimbah ? '--accent' : '--brand' }}));" />
                     <p class="text-[11px] font-semibold leading-tight" style="color: rgb(var(--text-secondary));">Ongkir mulai Rp 5.000</p>
                 </div>
                 <div class="glass rounded-xl p-3 text-center flex flex-col justify-center items-center">
-                    <x-icon name="leaf" class="w-6 h-6 mb-1.5" style="color: rgb(var(--brand));" />
-                    <p class="text-[11px] font-semibold leading-tight" style="color: rgb(var(--text-secondary));">100% Organik</p>
+                    <x-icon :name="$isLimbah ? 'recycle' : 'leaf'" class="w-6 h-6 mb-1.5" style="color: rgb(var({{ $isLimbah ? '--accent' : '--brand' }}));" />
+                    <p class="text-[11px] font-semibold leading-tight" style="color: rgb(var(--text-secondary));">{{ $isLimbah ? 'Zero Waste' : '100% Organik' }}</p>
                 </div>
                 <div class="glass rounded-xl p-3 text-center flex flex-col justify-center items-center">
-                    <x-icon name="check-circle" class="w-6 h-6 mb-1.5" style="color: rgb(var(--brand));" />
+                    <x-icon name="check-circle" class="w-6 h-6 mb-1.5" style="color: rgb(var({{ $isLimbah ? '--accent' : '--brand' }}));" />
                     <p class="text-[11px] font-semibold leading-tight" style="color: rgb(var(--text-secondary));">Segar Setiap Hari</p>
                 </div>
             </div>
@@ -157,21 +157,22 @@
     <section class="mt-16">
         <div class="flex items-center justify-between gap-4 mb-6">
             <h2 class="text-2xl font-extrabold tracking-tight" style="color: rgb(var(--text-primary));">Produk Serupa</h2>
-            <a href="{{ route('user.produk.index') }}" class="inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold shrink-0 transition py-2 px-4 sm:py-2.5 sm:px-5 rounded-full hover:opacity-90" style="color: rgb(var(--brand)); background: rgb(var(--brand-soft));">
+            <a href="{{ route('user.produk.index', ['jenis' => $produk->jenis]) }}" class="inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold shrink-0 transition py-2 px-4 sm:py-2.5 sm:px-5 rounded-full hover:opacity-90"
+               style="{{ $isLimbah ? 'color: rgb(var(--accent)); background: rgb(var(--warning-soft));' : 'color: rgb(var(--brand)); background: rgb(var(--brand-soft));' }}">
                 Lihat Semua
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
             </a>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-5">
             @foreach ($related as $r)
-                @php $rAvg = $r->averageRating(); $rCnt = $r->reviewCount(); @endphp
-                <a href="{{ route('user.produk.show', $r->slug) }}" class="surface product-card group overflow-hidden flex flex-col">
+                @php $rAvg = $r->averageRating(); $rCnt = $r->reviewCount(); $rLimbah = $r->jenis === 'limbah'; @endphp
+                <a href="{{ route('user.produk.show', $r->slug) }}" class="surface {{ $rLimbah ? 'limbah-card' : 'product-card' }} group overflow-hidden flex flex-col">
                     <div class="aspect-square overflow-hidden" style="background: rgb(var(--bg-secondary));">
                         @if ($r->gambar)
                             <img src="{{ asset('storage/' . $r->gambar) }}" alt="{{ $r->nama_produk }}"
                                  class="w-full h-full object-cover transition duration-500 group-hover:scale-110">
                         @else
-                            <div class="w-full h-full flex items-center justify-center" style="color: rgb(var(--text-muted));"><x-icon name="cube" class="w-12 h-12 opacity-40" /></div>
+                            <div class="w-full h-full flex items-center justify-center" style="color: rgb(var(--text-muted));"><x-icon :name="$rLimbah ? 'recycle' : 'cube'" class="w-12 h-12 opacity-40" /></div>
                         @endif
                     </div>
                     <div class="p-3 sm:p-4 flex flex-col flex-1">
@@ -184,7 +185,7 @@
                                 @if ($rCnt > 0) {{ number_format($rAvg, 1) }} ({{ $rCnt }}) @else Baru @endif
                             </span>
                         </div>
-                        <p class="price text-sm mt-auto">Rp {{ number_format($r->harga, 0, ',', '.') }}</p>
+                        <p class="price text-sm mt-auto" @if($rLimbah) style="color: rgb(var(--accent));" @endif>Rp {{ number_format($r->harga, 0, ',', '.') }}</p>
                     </div>
                 </a>
             @endforeach

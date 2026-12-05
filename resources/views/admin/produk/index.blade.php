@@ -37,7 +37,7 @@
     <a href="{{ route('admin.produk.index', ['jenis' => 'tahu']) }}"
        class="glass-card p-4 transition hover:-translate-y-0.5 {{ $jenis === 'tahu' ? 'ring-2 ring-emerald-500/50' : '' }}"
        style="border-top: 3px solid rgb(var(--success));">
-        <p class="text-[11px] font-bold uppercase tracking-wider txt-muted">Olahan Tahu</p>
+        <p class="text-[11px] font-bold uppercase tracking-wider txt-muted">Produk Tahu</p>
         <p class="text-2xl font-extrabold txt-primary mt-1 tabular-nums">{{ $stats['tahu'] }}</p>
     </a>
     <a href="{{ route('admin.produk.index', ['jenis' => 'limbah']) }}"
@@ -63,7 +63,7 @@
         <a href="{{ route('admin.produk.index', array_filter(['jenis' => 'tahu', 'q' => request('q'), 'status' => request('status')])) }}"
            class="px-4 py-2 rounded-xl text-xs font-bold transition {{ $jenis === 'tahu' ? 'text-white shadow-sm' : 'glass-card txt-secondary hover:txt-primary' }}"
            @if($jenis === 'tahu') style="background: var(--gradient-brand);" @endif>
-            Olahan Tahu ({{ $stats['tahu'] }})
+            Produk Tahu ({{ $stats['tahu'] }})
         </a>
         <a href="{{ route('admin.produk.index', array_filter(['jenis' => 'limbah', 'q' => request('q'), 'status' => request('status')])) }}"
            class="px-4 py-2 rounded-xl text-xs font-bold transition {{ $jenis === 'limbah' ? 'text-white shadow-sm' : 'glass-card txt-secondary hover:txt-primary' }}"
@@ -141,7 +141,7 @@
                             @if ($p->jenis === 'limbah')
                                 <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold" style="background: rgb(var(--warning-soft)); color: rgb(var(--warning));">Produk Limbah</span>
                             @else
-                                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold" style="background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));">Olahan Tahu</span>
+                                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold" style="background: rgb(var(--brand-soft)); color: rgb(var(--brand-strong));">Produk Tahu</span>
                             @endif
                         </td>
                         <td class="px-5 py-3.5 text-sm txt-secondary">{{ $p->kategori->nama_kategori ?? '-' }}</td>
@@ -222,7 +222,7 @@
                             <button type="button" @click="setJenis('tahu')"
                                     class="px-4 py-2.5 rounded-xl border text-sm font-bold transition flex items-center justify-center gap-2"
                                     :class="jenis === 'tahu' ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600' : 'bd-default txt-secondary'">
-                                Olahan Tahu
+                                Produk Tahu
                             </button>
                             <button type="button" @click="setJenis('limbah')"
                                     class="px-4 py-2.5 rounded-xl border text-sm font-bold transition flex items-center justify-center gap-2"
@@ -258,11 +258,24 @@
                         <input type="hidden" name="kategori_id" :value="kategoriId">
                     </div>
 
-                    <div>
+                    <div class="relative" :class="satuanOpen ? 'z-40' : 'z-10'" @click.away="satuanOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Satuan <span style="color: rgb(var(--danger));">*</span></label>
-                        <input type="text" name="satuan" x-model="satuan" required maxlength="20"
-                               class="w-full px-4 py-2.5 rounded-xl border bd-default glass-input focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                               style="color: rgb(var(--text-primary));" placeholder="pcs / bungkus / kg / karung">
+                        <button type="button" @click="satuanOpen = !satuanOpen"
+                                class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card text-left">
+                            <span class="txt-primary truncate" x-text="satuan"></span>
+                            <svg class="w-4 h-4 txt-muted shrink-0 transition-transform" :class="satuanOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="satuanOpen" x-cloak class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-52 overflow-y-auto">
+                            <template x-for="opt in availableSatuan()" :key="opt">
+                                <button type="button" @click="satuan = opt; satuanOpen = false"
+                                        class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 flex items-center justify-between"
+                                        :class="satuan === opt ? 'font-bold bg-emerald-500/10 text-emerald-600' : 'txt-primary'">
+                                    <span x-text="opt"></span>
+                                    <span x-show="satuan === opt" class="text-xs">&#10003;</span>
+                                </button>
+                            </template>
+                        </div>
+                        <input type="hidden" name="satuan" :value="satuan">
                     </div>
 
                     <div>
@@ -356,7 +369,7 @@
                             <button type="button" @click="setJenis('tahu')"
                                     class="px-4 py-2.5 rounded-xl border text-sm font-bold transition"
                                     :class="jenis === 'tahu' ? 'border-emerald-500 bg-emerald-500/15 text-emerald-600' : 'bd-default txt-secondary'">
-                                Olahan Tahu
+                                Produk Tahu
                             </button>
                             <button type="button" @click="setJenis('limbah')"
                                     class="px-4 py-2.5 rounded-xl border text-sm font-bold transition"
@@ -391,11 +404,24 @@
                         <input type="hidden" name="kategori_id" :value="kategoriId">
                     </div>
 
-                    <div>
+                    <div class="relative" :class="satuanOpen ? 'z-40' : 'z-10'" @click.away="satuanOpen = false">
                         <label class="block text-sm font-medium txt-primary mb-1">Satuan <span style="color: rgb(var(--danger));">*</span></label>
-                        <input type="text" name="satuan" x-model="satuan" required maxlength="20"
-                               class="w-full px-4 py-2.5 rounded-xl border bd-default glass-input focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                               style="color: rgb(var(--text-primary));">
+                        <button type="button" @click="satuanOpen = !satuanOpen"
+                                class="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-sm rounded-xl border bd-default glass-card text-left">
+                            <span class="txt-primary truncate" x-text="satuan"></span>
+                            <svg class="w-4 h-4 txt-muted shrink-0 transition-transform" :class="satuanOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="satuanOpen" x-cloak class="absolute top-full left-0 right-0 z-30 mt-2 glass-card rounded-xl border bd-soft shadow-lg max-h-52 overflow-y-auto">
+                            <template x-for="opt in availableSatuan()" :key="opt">
+                                <button type="button" @click="satuan = opt; satuanOpen = false"
+                                        class="w-full px-4 py-2.5 text-sm text-left hover:bg-emerald-500/10 flex items-center justify-between"
+                                        :class="satuan === opt ? 'font-bold bg-emerald-500/10 text-emerald-600' : 'txt-primary'">
+                                    <span x-text="opt"></span>
+                                    <span x-show="satuan === opt" class="text-xs">&#10003;</span>
+                                </button>
+                            </template>
+                        </div>
+                        <input type="hidden" name="satuan" :value="satuan">
                     </div>
 
                     <div>
@@ -465,6 +491,11 @@ const ALL_PRODUK = @json($produkJson);
 const ALL_KATEGORI = @json($kategoriJson);
 const UPDATE_BASE_URL = '{{ url('/admin/produk') }}';
 
+const SATUAN_OPTIONS = {
+    tahu: ['pcs', 'bungkus', 'pak', 'kotak', 'porsi', 'kg'],
+    limbah: ['kg', 'gram', 'ikat', 'karung', 'karung kecil', 'liter'],
+};
+
 function produkFormState(mode) {
     return {
         mode,
@@ -474,6 +505,7 @@ function produkFormState(mode) {
         kategoriLabel: '-- Pilih Kategori --',
         kategoriOpen: false,
         satuan: '{{ old('satuan', ($jenis === 'limbah' ? 'kg' : 'pcs')) }}',
+        satuanOpen: false,
         harga: '',
         stok: '',
         deskripsi: '',
@@ -492,10 +524,19 @@ function produkFormState(mode) {
             return ALL_KATEGORI.filter(k => k.jenis === this.jenis);
         },
 
+        availableSatuan() {
+            const base = SATUAN_OPTIONS[this.jenis] || SATUAN_OPTIONS.tahu;
+            if (this.satuan && !base.includes(this.satuan)) {
+                return [this.satuan, ...base];
+            }
+            return base;
+        },
+
         setJenis(newJenis) {
             if (this.jenis === newJenis) return;
             this.jenis = newJenis;
-            if (this.mode === 'create') {
+            const list = SATUAN_OPTIONS[newJenis] || SATUAN_OPTIONS.tahu;
+            if (!list.includes(this.satuan)) {
                 this.satuan = newJenis === 'limbah' ? 'kg' : 'pcs';
             }
             const valid = this.filteredKategori();

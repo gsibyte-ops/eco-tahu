@@ -47,7 +47,7 @@ class SearchSuggestController extends Controller
 
                 $items[] = [
                     'type'  => $p->jenis === 'limbah' ? 'limbah' : 'produk',
-                    'badge' => $p->jenis === 'limbah' ? 'Produk Limbah' : 'Olahan Tahu',
+                    'badge' => $p->jenis === 'limbah' ? 'Produk Limbah' : 'Produk Tahu',
                     'name'  => $p->nama_produk,
                     'meta'  => 'Rp ' . number_format((float) $p->harga, 0, ',', '.') . ' / ' . $satuan . ' · ' . $stokText,
                     'image' => $p->gambar_url,
